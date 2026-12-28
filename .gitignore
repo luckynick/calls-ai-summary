@@ -1,0 +1,9 @@
+# Записи дзвінків, транскрипти і summary приватні: у git іде лише приклад конфігу
+calls/*
+!calls/example/
+calls/example/*
+!calls/example/call.yaml
+
+.venv/
+__pycache__/
+.DS_Store

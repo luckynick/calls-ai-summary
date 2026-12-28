@@ -1,0 +1,41 @@
+# Скопіюй цю папку на кожен дзвінок і поклади поруч запис.
+
+# local      = Whisper на цьому комп'ютері: безкоштовно, без ключа, без розпізнавання спікерів
+# elevenlabs = хмара, потрібен ELEVENLABS_API_KEY, вміє diarize
+asr: local
+
+# Мова запису: uk, pl, en або auto. Можна задати окремо для кожної доріжки.
+language: uk
+
+# Мова summary: uk, pl або en. Не залежить від мови дзвінка.
+summary_language: uk
+prompt: sales
+
+# Сценарій 1: дзвінок 1 на 1, записаний в OBS (мікрофон = доріжка 0, системний звук = 1)
+tracks:
+  - file: call.mkv
+    stream: 0
+    speaker: Я
+  - file: call.mkv
+    stream: 1
+    speaker: Клієнт
+    language: pl
+
+# Сценарій 2: з боку клієнта кілька людей (потрібен asr: elevenlabs)
+#   - file: call.mkv
+#     stream: 1
+#     speaker: Клієнт      # у транскрипті будуть "Клієнт 1", "Клієнт 2"
+#     diarize: true
+
+# Сценарій 3: просто один файл, де говорять усі (потрібен asr: elevenlabs)
+#   - file: recording.m4a
+#     diarize: true
+
+# Сценарій 4: Zoom з окремим файлом на учасника
+#   - {file: anna.m4a, speaker: Анна}
+#   - {file: piotr.m4a, speaker: Piotr, offset: 12.5}   # якщо файл почався на 12.5 с пізніше
+
+# Коли видно, хто є хто, підпиши спікерів. Повторно transcribe запускати не треба.
+# names:
+#   Клієнт 1: Олена
+#   Клієнт 2: Андрій
