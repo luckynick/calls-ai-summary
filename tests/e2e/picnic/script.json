@@ -1,0 +1,44 @@
+[
+ {
+  "speaker": "Alex",
+  "start": 0.5,
+  "end": 4.03,
+  "text": "Hello Sam. Let us plan the picnic in the park."
+ },
+ {
+  "speaker": "Sam",
+  "start": 4.83,
+  "end": 8.25,
+  "text": "Hola Alex. Propongo el sábado por la mañana."
+ },
+ {
+  "speaker": "Alex",
+  "start": 9.05,
+  "end": 12.75,
+  "text": "Saturday morning is fine. How many people are coming?"
+ },
+ {
+  "speaker": "Sam",
+  "start": 13.55,
+  "end": 17.84,
+  "text": "Vienen veinte personas. Yo llevo las mesas y las sillas."
+ },
+ {
+  "speaker": "Alex",
+  "start": 18.64,
+  "end": 22.3,
+  "text": "Great. I will bring the sandwiches and the lemonade."
+ },
+ {
+  "speaker": "Sam",
+  "start": 23.1,
+  "end": 26.47,
+  "text": "Falta la música. Lo decidimos el jueves."
+ },
+ {
+  "speaker": "Alex",
+  "start": 27.27,
+  "end": 30.97,
+  "text": "Agreed. We will decide about the music on Thursday."
+ }
+]
