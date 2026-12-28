@@ -1,0 +1,7 @@
+# One file per person, the second one started later, languages are detected
+asr: local
+summary_language: en
+prompt: status
+tracks:
+  - {file: kim.ogg, speaker: Kim, language: auto}
+  - {file: robin.ogg, speaker: Robin, language: [de, nl, en], offset: 4.74}

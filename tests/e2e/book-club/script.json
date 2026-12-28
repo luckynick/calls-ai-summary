@@ -1,0 +1,26 @@
+[
+ {
+  "speaker": "Kim",
+  "start": 0.5,
+  "end": 4.44,
+  "text": "Welcome to the book club. Which book do we read next?"
+ },
+ {
+  "speaker": "Robin",
+  "start": 5.24,
+  "end": 7.7,
+  "text": "Ich möchte ein Buch über Musik lesen."
+ },
+ {
+  "speaker": "Kim",
+  "start": 8.5,
+  "end": 12.72,
+  "text": "A book about music sounds good. We meet again on Friday."
+ },
+ {
+  "speaker": "Robin",
+  "start": 13.52,
+  "end": 16.28,
+  "text": "Am Freitag bringe ich Kuchen und Tee mit."
+ }
+]

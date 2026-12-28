@@ -1,0 +1,38 @@
+[
+ {
+  "speaker": "Kim",
+  "start": 0.5,
+  "end": 5.39,
+  "text": "Robin, here are the places for our trip. I like the second one."
+ },
+ {
+  "speaker": "Robin",
+  "start": 6.19,
+  "end": 11.03,
+  "text": "Kim, that one is too far for the kids. Let us take the last one."
+ },
+ {
+  "speaker": "Kim",
+  "start": 11.83,
+  "end": 15.96,
+  "text": "All right, the last one then. We go there on Sunday."
+ },
+ {
+  "speaker": "Robin",
+  "start": 16.76,
+  "end": 20.73,
+  "text": "And this is the shopping list. Is this number of bottles right?"
+ },
+ {
+  "speaker": "Kim",
+  "start": 21.53,
+  "end": 24.96,
+  "text": "No, that is too many. Half of it is enough."
+ },
+ {
+  "speaker": "Robin",
+  "start": 25.76,
+  "end": 28.49,
+  "text": "Good. Then I will order it on Tuesday."
+ }
+]

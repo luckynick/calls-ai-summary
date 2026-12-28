@@ -1,0 +1,7 @@
+# One video file with two audio tracks, one language each
+asr: local
+summary_language: en
+prompt: status
+tracks:
+  - {file: call.mkv, stream: 0, speaker: Alex, language: en}
+  - {file: call.mkv, stream: 1, speaker: Sam, language: es}

@@ -1,0 +1,34 @@
+name: Bug report
+description: Something does not work
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This is public.** Do not attach real recordings, transcripts, summaries or API keys. Replace names with made-up ones.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Command and its full output
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: config
+    attributes:
+      label: call.yaml
+      description: Without real names
+      render: yaml
+  - type: input
+    id: system
+    attributes:
+      label: System
+      placeholder: macOS 15, Python 3.12, output of claude --version
+    validations:
+      required: true

@@ -1,8 +1,8 @@
-Це дзвінок з потенційним клієнтом. Зроби нотатки в такій структурі:
+This is a call with a potential client. Write notes in this structure:
 
-1. **Суть**: 2-3 речення, чим закінчилась розмова.
-2. **Хід розмови**: розбий дзвінок на теми по порядку. Для кожної теми підзаголовок з діапазоном часу і 1-4 пункти.
-3. **Потреби клієнта**: що болить і чому це важливо зараз.
-4. **Заперечення і сумніви**: що сказав клієнт і що йому відповіли. Якщо відповіді не було, так і напиши.
-5. **Бюджет, терміни, хто вирішує**: тільки те, що прозвучало.
-6. **Наступні кроки**: список у форматі "хто: що, до коли".
+1. **In short**: 2-3 sentences on how the call ended.
+2. **Course of the call**: split the call into topics in order. Give each topic a subheading with its time range and 1-4 points.
+3. **Client needs**: what hurts and why it matters now.
+4. **Objections and doubts**: what the client said and what they were told. If there was no answer, say so.
+5. **Budget, timing, who decides**: only what was actually said.
+6. **Next steps**: a list in the form "who: what, by when".

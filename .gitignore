@@ -1,4 +1,4 @@
-# Записи дзвінків, транскрипти і summary приватні: у git іде лише приклад конфігу
+# Recordings, transcripts and summaries are private: only the example config goes to git
 calls/*
 !calls/example/
 calls/example/*
@@ -6,4 +6,9 @@ calls/example/*
 
 .venv/
 __pycache__/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
 .DS_Store

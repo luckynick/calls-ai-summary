@@ -1,0 +1,20 @@
+[
+ {
+  "speaker": "Alex",
+  "start": 0.5,
+  "end": 4.5,
+  "text": "This is a note for myself. The bicycle needs a new tire."
+ },
+ {
+  "speaker": "Alex",
+  "start": 5.3,
+  "end": 7.27,
+  "text": "I will go to the shop on Monday."
+ },
+ {
+  "speaker": "Alex",
+  "start": 8.07,
+  "end": 12.5,
+  "text": "I also want to buy a small bell. The old one is too quiet."
+ }
+]
