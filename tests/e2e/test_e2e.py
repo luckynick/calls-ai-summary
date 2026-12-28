@@ -34,15 +34,23 @@ def transcribed(tmp_path_factory):
     return get
 
 
+@pytest.fixture
+def warnings(monkeypatch):
+    """Only our own warnings: libraries print theirs to the same place."""
+    seen = []
+    monkeypatch.setattr(callnotes, "warn", seen.append)
+    return seen
+
+
 def words(text):
     return re.findall(r"\w+", text.lower())
 
 
 @pytest.mark.e2e
 @pytest.mark.parametrize("scene", LANGUAGES)
-def test_audio_becomes_the_right_transcript(transcribed, scene, capsys):
+def test_audio_becomes_the_right_transcript(transcribed, scene, warnings):
     folder = transcribed(scene)
-    assert "Warning" not in capsys.readouterr().err
+    assert warnings == []
     result = json.loads((folder / "transcript.json").read_text(encoding="utf-8"))
     script = json.loads((folder / "script.json").read_text(encoding="utf-8"))
     replies = result["replies"]
@@ -65,11 +73,10 @@ def test_audio_becomes_the_right_transcript(transcribed, scene, capsys):
     ("picnic", "sales", "en", ["Saturday", "Thursday"]),  # its topic headings carry a time range
     ("book-club", "status", "es", ["viernes", "Robin", "Kim"]),
 ])
-def test_audio_becomes_a_summary(transcribed, capsys, scene, prompt, language, facts):
+def test_audio_becomes_a_summary(transcribed, warnings, scene, prompt, language, facts):
     folder = transcribed(scene)
-    capsys.readouterr()
     callnotes.summarize(folder, prompt, language)
-    assert capsys.readouterr().err == ""  # no unknown replies, no invented times
+    assert warnings == []  # no unknown replies, no invented times
     summary = (folder / f"summary-{prompt}-{language}.md").read_text(encoding="utf-8")
     assert [f for f in facts if f.lower() not in summary.lower()] == []
     assert re.search(r"\[\d\d:\d\d", summary)
