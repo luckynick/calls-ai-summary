@@ -1,7 +1,7 @@
 # You rarely need to write this file: `callnotes recording.m4a` makes one for you.
 # Write your own to set who is on which track, or to use ElevenLabs.
 
-# local      = Whisper on this computer: free, no key. With diarize, finds speakers by pitch and meaning
+# local      = Whisper on this computer: free, no key. With diarize, compares voices on this computer
 # elevenlabs = cloud, needs ELEVENLABS_API_KEY, tells speakers apart by voice
 asr: local
 

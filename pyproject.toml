@@ -20,9 +20,12 @@ classifiers = [
 ]
 dependencies = [
     "faster-whisper",
+    "huggingface-hub",
     "imageio-ffmpeg",
     "numpy",
+    "onnxruntime",
     "pyyaml",
+    "questionary",
     "requests",
 ]
 

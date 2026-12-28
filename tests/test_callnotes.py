@@ -3,6 +3,7 @@ import json
 import subprocess
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 import callnotes
@@ -86,9 +87,9 @@ def test_detection_stays_within_the_given_languages(monkeypatch, languages, expe
         def transcribe(self, audio, language, **kwargs):
             return [], language
 
-    monkeypatch.setattr(callnotes, "ffmpeg", lambda *args: b"")
-    track = {"file": "a.wav", "languages": languages}
-    assert callnotes.asr_local(track, "fake", cache={"fake": Model()}) == ([], expected)
+    monkeypatch.setattr(callnotes, "whisper", lambda name: Model())
+    track = {"file": "a.wav", "languages": languages, "audio": []}
+    assert callnotes.asr_local(track, "fake") == ([], expected)
 
 
 def test_unknown_summary_language_is_explained(tmp_path):
@@ -127,7 +128,10 @@ def test_echo_is_found_only_when_tracks_overlap():
 def test_transcribe_merges_tracks_in_time_order(tmp_path, monkeypatch):
     make_call(tmp_path, "tracks:\n"
               "  - {file: a.wav, speaker: Sam}\n"
-              "  - {file: b.wav, speaker: Alex, offset: 5}\n", "a.wav", "b.wav")
+              "  - {file: b.wav, speaker: Alex, offset: 5}\n")
+    for name in ("a.wav", "b.wav"):
+        (tmp_path / name).write_text(name)
+    monkeypatch.setattr(callnotes, "find_language", lambda track, model: {"en": 1})
     spoken = {"a.wav": [Word(0, 1, " Hi", None), Word(9, 10, " Bye", None)],
               "b.wav": [Word(0, 1, " Hello", None)]}
     monkeypatch.setitem(callnotes.ASR, "local", lambda track, model: (spoken[track["file"]], "en"))
@@ -248,8 +252,8 @@ def test_other_logins_are_refused_before_anything_is_sent(fake_claude, login, me
 def test_without_ffmpeg_the_installed_one_is_used(monkeypatch):
     monkeypatch.setattr(callnotes.shutil, "which", lambda name: None)
     assert Path(callnotes.find_ffmpeg()).is_file()
-    assert callnotes.count_streams(ROOT / "tests/e2e/picnic/call.mkv") == 2
-    assert callnotes.count_streams(ROOT / "README.md") == 0
+    assert len(callnotes.streams(ROOT / "tests/e2e/picnic/call.mkv", "Audio")) == 2
+    assert callnotes.streams(ROOT / "tests/e2e/picnic/call.mkv", "Video") == []
 
 
 def test_cut_off_answer_is_refused(fake_claude):
@@ -285,52 +289,121 @@ def said(*texts):
     return [Word(i, i + 0.9, f" {text}", None) for i, text in enumerate(texts)]
 
 
-def test_speakers_come_from_the_answer(monkeypatch):
-    answer = """```json
-        {"speakers": {"A": "Kim", "B": null}, "turns": [[1, "A"], [2, "B"], [4, "A"]]}```"""
-    monkeypatch.setattr(callnotes, "ask_claude", lambda *args: answer)
-    track = {"file": "a.wav", "diarize": True}
-    words = callnotes.tell_speakers([track], [said("Hi.", "Hello.", "How are you?", "Fine.")], "m")
-    assert [w.who for w in words[0]] == ["Kim", "Speaker 1", "Speaker 1", "Kim"]
+@pytest.fixture
+def heard(monkeypatch):
+    """tell_speakers with these voices and this answer of Claude. Returns what Claude was sent."""
+    def set_up(voices, answer):
+        sent = []
+
+        def ask(system, message, model):
+            sent.append(message)
+            return answer or callnotes.die("limit reached")
+
+        monkeypatch.setattr(callnotes, "find_voices",
+                            lambda audio, words, people: (voices, (False, 0)))
+        monkeypatch.setattr(callnotes, "ask_claude", ask)
+        return sent
+    return set_up
 
 
-def test_known_speakers_are_left_alone(monkeypatch):
-    sent = []
+MIXED = {"file": "a.wav", "diarize": True, "audio": None}
 
-    def answer(system, message, model):
-        sent.append(message)
-        return '{"speakers": {"A": null, "B": null}, "turns": [[1, "A"], [2, "B"]]}'
 
-    monkeypatch.setattr(callnotes, "ask_claude", answer)
+def test_voices_become_people(heard):
+    sent = heard([0, 1, 1, 2, 0], """```json
+        {"people": [{"name": "Kim", "voices": [1, 3]}, {"name": null, "voices": [2]}],
+         "lines": {}}```""")
+    # the voice changes in the middle of the second sentence
+    words = [Word(0, 1.5, " Hi.", None), Word(2, 3.5, " Hello,", None), Word(3.5, 4, " Kim.", None),
+             Word(4, 5.5, " How", None), Word(5.5, 7, " nice.", None)]
+    told, doubts = callnotes.tell_speakers([MIXED], [words], "m")
+    assert [w.who for w in told[0]] == ["Kim", "Speaker 1", "Speaker 1", "Kim", "Kim"]
+    assert doubts == {"count": {0: (2, True, {2: "by voice: Kim, Speaker 1",
+                                              3: "if two people sound alike"})}, "names": {}}
+    assert "#2 (track 1, voice 2) Hello, Kim.\n#3 (track 1, voice 3) How\n" in sent[0]
+
+
+def test_claude_may_change_only_unclear_lines(heard):
+    sent = heard([0, 1, 0], """{"people": [{"name": null, "voices": [1]},
+        {"name": null, "voices": [2]}], "lines": {"1": 2, "3": 2}}""")
+    words = [Word(0, 3, " A long line.", None), Word(3, 6, " Another one.", None),
+             Word(6, 6.4, " Yes.", None)]
+    told, _ = callnotes.tell_speakers([MIXED], [words], "m")
+    assert [w.who for w in told[0]] == ["Speaker 1", "Speaker 2", "Speaker 2"]
+    assert "#1 (track 1, voice 1) A" in sent[0] and "#3 (track 1, voice 1?) Yes." in sent[0]
+
+
+def test_known_speakers_are_left_alone(heard):
+    sent = heard([0], """{"people": [{"name": "Me", "voices": [1]}, {"name": null, "voices": [2]}],
+        "lines": {"2": 1}}""")
     tracks = [{"file": "a.wav", "speaker": "Me"},
-              {"file": "b.wav", "speaker": "Client", "diarize": True, "offset": 0.5}]
-    words = callnotes.tell_speakers(tracks, [said("Hi."), said("Hello.")], "m")
+              {**MIXED, "file": "b.wav", "speaker": "Client", "offset": 0.5}]
+    words, _ = callnotes.tell_speakers(tracks, [said("Hi."), said("Hello.")], "m")
     assert [w.who for w in words[0] + words[1]] == [None, "Client 1"]
     assert "track 1: a.wav, only Me talks here" in sent[0]
-    assert "#2 (track 2) Hello." in sent[0]
 
 
-@pytest.mark.parametrize("hertz", [90, 120, 210, 300])
-def test_pitch_is_measured(hertz):
-    np = pytest.importorskip("numpy")
-    time = np.arange(16000) / 16000
-    voice = sum(np.sin(2 * np.pi * hertz * n * time) / n for n in range(1, 6)).astype(np.float32)
-    assert callnotes.pitch(voice, 0, 1) == pytest.approx(hertz, rel=0.03)
-    assert callnotes.pitch(voice, 0, 0.1) is None  # too short to tell
-    noise = np.random.default_rng(0).normal(size=16000).astype(np.float32)
-    assert callnotes.pitch(noise, 0, 1) is None
+@pytest.mark.parametrize("answer", ["no idea", "{}", '{"people": [], "lines": {}}', None])
+def test_a_bad_answer_leaves_the_voices(heard, capsys, answer):
+    heard([0, 1], answer)
+    words, _ = callnotes.tell_speakers([MIXED], [said("Hi.", "Yes.")], "m")
+    assert [w.who for w in words[0]] == ["Speaker 1", "Speaker 2"]
+    assert "told apart by voice only" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("answer", ["no idea", "{}", '{"speakers": {}, "turns": []}', None])
-def test_transcript_survives_a_bad_answer(monkeypatch, capsys, answer):
-    def ask(*args):
-        return answer or callnotes.die("limit reached")
+def prints_of(*people, noise=0.3):
+    """Made-up voice prints: each person has a direction of their own, plus some noise."""
+    prints = np.eye(64)[list(people)]
+    prints = prints + np.random.default_rng(0).normal(size=prints.shape) * noise / 8
+    return prints / np.linalg.norm(prints, axis=1, keepdims=True)
 
-    monkeypatch.setattr(callnotes, "ask_claude", ask)
-    track = {"file": "a.wav", "diarize": True}
-    words = callnotes.tell_speakers([track], [said("Hi.", "Yes.")], "m")
-    assert [w.who for w in words[0]] == ["Speaker 1", "Speaker 1"]
-    assert "could not tell the speakers apart" in capsys.readouterr().err
+
+@pytest.mark.parametrize("people", [[0], [0, 0, 0], [0, 1], [0, 1, 0, 2, 2, 1], [0, 1, 2, 3] * 20])
+def test_people_are_counted(people):
+    voices = callnotes.group_voices(prints_of(*people))
+    assert len(voices) == len(set(people))
+    # and every print is closest to the average of its own person
+    nearest = (prints_of(*people) @ voices.T).argmax(axis=1).tolist()
+    assert len(set(zip(people, nearest, strict=True))) == len(set(people))
+
+
+def test_noise_is_not_a_person():
+    assert len(callnotes.group_voices(prints_of(*[0, 1] * 10, 2))) == 2
+
+
+def test_the_number_of_people_can_be_given():
+    alike = np.array([[1, 0], [1, 0.1], [0.5, 1], [0.5, 1.1]])
+    alike /= np.linalg.norm(alike, axis=1, keepdims=True)
+    assert len(callnotes.group_voices(alike)) == 1
+    assert len(callnotes.group_voices(alike, people=2)) == 2
+    assert len(callnotes.group_voices(prints_of(0, 1, 2), people=2)) == 2
+
+
+def test_the_voice_may_change_in_a_sentence(monkeypatch):
+    # a "recording" where the loudness says who is talking
+    audio = np.repeat(np.array([1, 2, 1], dtype=np.float32), 16000 * 6)
+    monkeypatch.setattr(callnotes, "voice_prints", lambda sounds: np.array(
+        [[1, 0] if np.median(sound) < 1.5 else [0, 1] for sound in sounds], dtype=float))
+    words = [Word(i, i + 1, " word", None) for i in range(18)]
+    assert callnotes.find_voices(audio, words) == ([0] * 6 + [1] * 6 + [0] * 6, (False, 0))
+    assert callnotes.find_voices(audio, words[:1]) == ([0], (False, 0))  # too short to compare
+
+
+def test_doubtful_voices_are_noticed(monkeypatch):
+    def doubt(*people, alike=0.0):
+        directions = np.array([[1, 0], [alike, (1 - alike ** 2) ** 0.5]])
+        prints = directions[list(people)]
+        return callnotes.doubt_voices(prints, callnotes.group_voices(prints))
+    assert doubt(0, 0, 0) == doubt(0, 1, 0, 1) == (False, 0)
+    assert doubt(0, 1, 0, 1, alike=0.38) == (True, 0)  # two were found, but it may be one person
+    assert doubt(0, 1, 0, 1, alike=0.5) == (False, 2)  # one was found, but it may be two people
+
+
+def test_voice_features_ignore_loudness():
+    sound = np.random.default_rng(0).normal(size=16000).astype(np.float32)
+    features = callnotes.voice_features(sound)
+    assert features.shape == (98, 80)
+    assert np.allclose(features, callnotes.voice_features(sound * 10), atol=0.01)
 
 
 # ---------- everything at once ----------
@@ -338,23 +411,29 @@ def test_transcript_survives_a_bad_answer(monkeypatch, capsys, answer):
 @pytest.fixture
 def one_command(monkeypatch, tmp_path):
     """callnotes <arguments> with no Whisper and no Claude. Counts the transcriptions."""
-    done = []
+    done, speakers = [], {"answer": '{"people": [{"name": null, "voices": [1]}], "lines": {}}'}
+    monkeypatch.setattr(callnotes, "sound", lambda track: np.zeros(16000))
 
     def asr(track, model):
         done.append(track["file"])
-        return said("Hi.", "Hello."), "es"
+        return said("Hi.", "Hello."), track["languages"][0]
 
     monkeypatch.setitem(callnotes.ASR, "local", asr)
     monkeypatch.setattr(callnotes, "check_claude", lambda: None)
-    monkeypatch.setattr(callnotes, "count_streams", lambda path: 1)
+    monkeypatch.setattr(callnotes, "voice_model", lambda: None)
+    monkeypatch.setattr(callnotes, "find_language", lambda track, model: {"es": 1})
+    monkeypatch.setattr(callnotes, "find_voices", lambda audio, words, people: (
+        [i * (people or 1) // len(words) for i in range(len(words))], (False, 0)))
+    monkeypatch.setattr(callnotes, "streams", lambda path, kind: ["one"] * (kind == "Audio"))
     monkeypatch.setattr(callnotes, "ask_claude", lambda system, *args: (
-        '{"speakers": {"A": null}, "turns": [[1, "A"]]}' if system == callnotes.SPEAKERS
-        else "Task: status\nHi [#1]"))
+        speakers["answer"] if system == callnotes.SPEAKERS
+        else go.summary))
 
     def go(*args):
         monkeypatch.setattr("sys.argv", ["callnotes", *map(str, args)])
         callnotes.main()
         return len(done)
+    go.speakers, go.summary = speakers, "Task: status\nHi [#1]"
     return go
 
 
@@ -384,8 +463,213 @@ def test_one_file_is_enough(one_command, tmp_path):
 
 def test_several_files_are_tracks_of_one_call(one_command, tmp_path):
     for name in ("a.m4a", "b.m4a"):
-        (tmp_path / name).touch()
+        (tmp_path / name).write_text(name)
     assert one_command(tmp_path / "a.m4a", tmp_path / "b.m4a") == 2
+
+
+@pytest.fixture
+def answers(monkeypatch):
+    """A user at a terminal, who gives these answers. An empty one is the Enter key."""
+    left, asked, typed = [], [], []
+
+    def ask(question, options, other="", type_other=None):
+        asked.append(question)
+        ask.options.append(options)
+        answer = left.pop(0)
+        if not answer or answer in options:
+            return answer or next(iter(options))
+        typed.append(answer)
+        return type_other()
+
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True, raising=False)
+    monkeypatch.setattr("sys.stdout.isatty", lambda: True, raising=False)
+    ask.options = []
+    monkeypatch.setattr(callnotes, "type_in", lambda question, guess, **more: typed.pop())
+    monkeypatch.setattr(callnotes, "suggest", ask)
+    monkeypatch.setattr(callnotes, "choose", lambda question, options, guess: ask(
+        question, {guess: "", **options}))
+    return left, asked, ask.options
+
+
+TWO = """{"people": [{"name": "Kim", "voices": [1]},
+    {"name": "Jo", "sure": false, "or": ["Lee"], "voices": [2]}]}"""
+
+
+def test_only_doubts_are_asked_and_only_once(one_command, answers, tmp_path):
+    left, asked, options = answers
+    recording = tmp_path / "call.m4a"
+    recording.write_bytes(b"one")
+    one_command.speakers["answer"] = """{"people": [{"name": null, "voices": [1]}],
+        "count": {"1": 2}}"""
+    left[:] = []
+    with pytest.raises(IndexError):  # stopped at the question, as with Ctrl+C
+        one_command(recording)
+    left[:] = [""]  # yes, two people. Missing names are no reason to ask
+    assert one_command(recording) == 1  # Whisper has not run again
+    assert asked == ["How many people talk in call.m4a?"] * 2
+    assert options[0] == {2: "2  (the talk suggests it)", 1: "1  (by voice: Speaker 1)"}
+
+    asked.clear()
+    (tmp_path / "call-notes/transcript.json").unlink()
+    one_command.speakers["answer"] = TWO
+    left[:] = ["Robin"]
+    assert one_command(recording) == 1
+    assert asked == ["Who says this?"]
+    assert list(options[-1])[:2] == ["Jo", "Lee"]
+    folder = tmp_path / "call-notes"
+    assert "Kim:** Hi." in (folder / "transcript.md").read_text()
+    assert "Robin:** Hello." in (folder / "transcript.md").read_text()
+    assert (folder / "summary-status-es.md").exists()
+
+    asked.clear()
+    assert one_command(recording, "--lang", "en") == 1
+    assert asked == []
+
+    # a name belongs to a moment in the recording, so new numbers do not move it
+    one_command.speakers["answer"] = TWO.replace("Kim", "Sam")
+    left[:] = ["", "", "Alex", "", "sales", "French"]
+    assert one_command(recording, "--ask") == 1
+    text = (folder / "transcript.md").read_text()
+    assert "Alex:** Hi." in text and "Robin:** Hello." in text
+    assert (folder / "summary-sales-fr.md").exists()
+
+    # another recording with the old name: nothing is taken from the old one
+    recording.write_bytes(b"two")
+    asked.clear()
+    assert one_command(recording) == 2
+    assert asked == []
+    assert "Sam:** Hi. Hello." in (folder / "transcript.md").read_text()
+
+
+def test_guesses_are_listed_when_nobody_can_answer(one_command, tmp_path, capsys):
+    (tmp_path / "call.m4a").touch()
+    one_command.speakers["answer"] = """{"people": [{"name": null, "voices": [1]}],
+        "count": {"1": 2}}"""
+    assert one_command(tmp_path / "call.m4a") == 1
+    out = capsys.readouterr().out
+    assert "how many people talk in call.m4a (used 1)" in out
+    assert "--ask" in out
+    with pytest.raises(SystemExit, match="needs a terminal"):
+        one_command(tmp_path / "call.m4a", "--ask")
+
+
+def test_call_yaml_goes_before_the_answers(tmp_path):
+    make_call(tmp_path, "language: de\n"
+              "tracks: [{file: a.wav, diarize: true, speakers: 3}]", "a.wav")
+    track = callnotes.load_call(tmp_path)["tracks"][0]
+    callnotes.save_answer(tmp_path, "speakers", 2, track)
+    callnotes.save_answer(tmp_path, "language", "es", track)
+    track = callnotes.load_call(tmp_path)["tracks"][0]
+    assert (track["speakers"], track["languages"]) == (3, ["de"])
+    assert {"speakers", "language"} <= track["fixed"]
+
+
+def test_files_that_started_earlier_move_the_others(answers, monkeypatch, tmp_path):
+    left, _, options = answers
+    left[:] = ["-4,5"]
+    monkeypatch.setattr(callnotes, "sound", lambda track: np.zeros(track["seconds"] * 16000))
+    tracks = [{"file": name, "path": tmp_path / name, "seconds": n, "fixed": set(), "key": name}
+              for name, n in (("a.ogg", 60), ("b.ogg", 70))]
+    callnotes.ask_start(tmp_path, tracks, [])
+    assert [track["offset"] for track in tracks] == [4.5, 0]
+    assert list(options[0]) == [0, -10]
+
+
+def test_a_clear_start_is_not_asked_about(answers, monkeypatch, tmp_path, capsys):
+    left, asked, _ = answers
+    talk = {"a.ogg": [1, 1, 1, 1, 0, 0, 1, 1], "b.ogg": [1, 1, 0, 0]}  # b fits only at the end
+    monkeypatch.setattr(callnotes, "sound",
+                        lambda track: np.repeat(np.array(talk[track["file"]]), 16000))
+    tracks = [{"file": name, "path": tmp_path / name, "fixed": set(), "key": name} for name in talk]
+    callnotes.ask_start(tmp_path, tracks, [])
+    assert asked == [] and [track["offset"] for track in tracks] == [0, 4]
+    assert "b.ogg starts 4.0 s after a.ogg, so that both end together" in capsys.readouterr().out
+
+
+def test_only_times_in_brackets_look_like_invented_timecodes(one_command, tmp_path, capsys):
+    (tmp_path / "call.m4a").touch()
+    one_command.summary = "Task: status\nWe meet at 9:00 [#1]. See also [00:45]."
+    one_command(tmp_path / "call.m4a")
+    assert "wrote these times itself: ['00:45']" in capsys.readouterr().err
+
+
+def test_the_start_where_people_do_not_talk_at_once_goes_first(monkeypatch):
+    talk = {"a": [1, 1, 0, 0, 1, 1, 0, 0], "b": [0, 1, 1, 0, 0]}  # b fits 1 s later, not 3
+    monkeypatch.setattr(callnotes, "sound", lambda name: np.repeat(np.array(talk[name]), 16000))
+    assert [callnotes.talk_at_once("a", "b", start) for start in (0, 1, 3)] == [0.5, 0, 1]
+
+
+def test_no_questions_when_the_talk_makes_similar_voices_clear(heard, monkeypatch):
+    def doubts(answer, doubt=(True, 0)):
+        heard([0, 1], answer)
+        monkeypatch.setattr(callnotes, "find_voices", lambda *args: ([0, 1], doubt))
+        words = [Word(0, 2, " Hi, Jo.", None), Word(3, 5, " Hi, Kim.", None)]
+        return callnotes.tell_speakers([MIXED], [words], "m")[1]["count"][0]
+
+    both = """{"people": [{"name": "Kim", "voices": [1]}, {"name": "Jo", "voices": [2]}]}"""
+    assert doubts(both)[1]
+    assert doubts(both.replace('"Jo"', "null")) == (
+        2, False, {2: "by voice: Kim, Speaker 1", 1: "if two of the voices are one person"})
+    assert doubts(both, (True, 4)) == (
+        2, False, {2: "by voice: Kim, Jo", 4: "if some of the voices only sound alike"})
+
+
+@pytest.fixture
+def video(one_command, monkeypatch, tmp_path):
+    """callnotes with a video where reply 1 points at the screen. Returns what Claude was sent."""
+    sent = []
+
+    def claude(system, message, model, pictures=()):
+        if system == callnotes.LOOK:
+            return '{"look": [{"reply": 1, "what": "the price"}]}'
+        if system == callnotes.SPEAKERS:
+            return one_command.speakers["answer"]
+        sent.append([(caption, path.read_bytes()[:2]) for caption, path in pictures])
+        return "Task: status\nHi [#1]"
+
+    monkeypatch.setattr(callnotes, "ask_claude", claude)
+    monkeypatch.setattr(callnotes, "streams", lambda path, kind: ["one"])
+    path = tmp_path / "call.mp4"
+    subprocess.run([callnotes.find_ffmpeg(), "-v", "error", "-f", "lavfi", "-i",
+                    "color=c=white:s=64x48:d=3:r=5", str(path)], check=True)
+    return lambda *args: (one_command(path, *args), sent[-1])[1]
+
+
+def test_claude_sees_the_screen_where_words_are_not_enough(video, tmp_path, capsys):
+    folder = tmp_path / "call-notes"
+    assert video("--no-frames") == []
+    assert not (folder / "frames").exists()
+
+    assert video() == [("The screen at #1:", b"\xff\xd8")]
+    assert "![the price](frames/0-00-00.jpg)" in (folder / "transcript.md").read_text()
+    assert "Claude gets 1 pictures" in capsys.readouterr().out
+
+    assert video("--lang", "en") == [("The screen at #1:", b"\xff\xd8")]
+    assert "Looking for places" not in capsys.readouterr().out  # the same pictures again
+    assert video("--no-frames") == []
+
+
+def test_the_video_may_be_deleted_before_the_summary(video, tmp_path):
+    video("--no-frames")
+    (tmp_path / "call.mp4").unlink()
+    callnotes.summarize(tmp_path / "call-notes", "status", "en")
+
+
+def test_pictures_go_to_claude_without_tools(fake_claude, tmp_path):
+    (tmp_path / "a.jpg").write_bytes(b"jpg")
+    callnotes.ask_claude("system", "message", "sonnet", [("The screen at #1:", tmp_path / "a.jpg")])
+    args, kwargs = fake_claude["calls"][-1]
+    assert args[args.index("--tools") + 1] == ""
+    content = json.loads(kwargs["input"])["message"]["content"]
+    assert [part["type"] for part in content] == ["text", "text", "image"]
+
+
+def test_the_same_name_with_another_ending_is_another_call(one_command, tmp_path):
+    for name in ("call.m4a", "call.mp4"):
+        (tmp_path / name).write_bytes(name.encode())
+        one_command(tmp_path / name)
+    assert one_command(tmp_path / "call.m4a") == 2
+    assert {p.name for p in tmp_path.glob("*-notes")} == {"call-notes", "call.mp4-notes"}
 
 
 def test_wrong_paths_are_explained(one_command, tmp_path):

@@ -27,7 +27,7 @@ pytest -m e2e       # audio to transcript, downloads the 1.6 GB Whisper model on
 pytest -m claude    # audio to speakers and summary, uses your Claude subscription
 ```
 
-CI runs the first set. Run the second one yourself when you change the prompts, `SYSTEM`, `SPEAKERS` or `ask_claude()`.
+CI runs the first set. Run the second one yourself when you change the prompts, `SYSTEM`, `SPEAKERS`, `LOOK` or `ask_claude()`.
 
 The recordings in `tests/e2e/` are invented scenes with synthetic voices, built by `tests/e2e/make_audio.py`. Add a scene there if you need one. Real voices, people and conversations are never accepted, not even your own.
 

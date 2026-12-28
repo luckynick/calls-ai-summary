@@ -50,6 +50,18 @@ def heard_during(line, replies):
     return [r for r in replies if r["start"] < line["end"] and r["end"] > line["start"]]
 
 
+def labels_of(script, replies):
+    """{real person: label in the transcript}. Fails if two people got mixed up."""
+    labels = {}
+    for line in script:
+        middle = {**line, "start": line["start"] + 0.5, "end": line["end"] - 0.5}
+        labels.setdefault(line["speaker"], set()).update(
+            r["speaker"] for r in heard_during(middle, replies))
+    found = [label for person in labels.values() for label in person]
+    assert len(found) == len(set(found)) == len(labels), f"mixed up: {labels}"
+    return {person: label for person, (label,) in labels.items()}
+
+
 @pytest.fixture
 def one_command(tmp_path, monkeypatch):
     """Runs `callnotes <file>` on a copy, with no call.yaml, and returns the new folder."""
@@ -84,6 +96,20 @@ def test_audio_becomes_the_right_transcript(transcribed, scene, warnings):
         assert SequenceMatcher(None, said, got).ratio() > 0.7, (line["text"], got)
 
 
+@pytest.mark.e2e
+def test_voices_are_told_apart_without_claude(tmp_path, monkeypatch, warnings):
+    shutil.copy(HERE / "garden/recording.ogg", tmp_path)
+    (tmp_path / "call.yaml").write_text(
+        "language: en\ntracks: [{file: recording.ogg, diarize: true}]", encoding="utf-8")
+    monkeypatch.setattr(callnotes, "check_claude", lambda: None)
+    monkeypatch.setattr(callnotes, "ask_claude", lambda *args: callnotes.die("not in this test"))
+    callnotes.transcribe(tmp_path)
+    replies = json.loads((tmp_path / "transcript.json").read_text(encoding="utf-8"))["replies"]
+    script = json.loads((HERE / "garden/script.json").read_text(encoding="utf-8"))
+    assert sorted(labels_of(script, replies).values()) == ["Speaker 1", "Speaker 2"]
+    assert len(warnings) == 1 and "told apart by voice only" in warnings[0]
+
+
 @pytest.mark.claude
 @pytest.mark.parametrize("scene, prompt, language, facts", [
     ("picnic", "status", "en", ["Saturday", "Thursday", "music", "Sam", "Alex"]),
@@ -110,17 +136,24 @@ def test_audio_becomes_a_summary(transcribed, warnings, scene, prompt, language,
 def test_one_command_finds_out_who_is_talking(one_command, warnings, scene, file):
     folder, replies, script = one_command(scene, file)
     assert warnings == []
-    labels = {}
-    for line in script:
-        middle = {**line, "start": line["start"] + 0.5, "end": line["end"] - 0.5}
-        labels.setdefault(line["speaker"], set()).update(
-            r["speaker"] for r in heard_during(middle, replies))
-    found = [label for person in labels.values() for label in person]
-    assert len(found) == len(set(found)) == len(labels), f"mixed up: {labels}"
     # Claude may leave a name out when it is not sure, but it must not give a wrong one
+    labels = labels_of(script, replies)
     assert all(label == person or label.startswith("Speaker ")
-               for person, (label,) in labels.items()), labels
+               for person, label in labels.items()), labels
     assert len(list(folder.glob("summary-*-en.md"))) == 1
+
+
+@pytest.mark.claude
+def test_what_is_only_on_the_screen_gets_into_the_summary(one_command, warnings):
+    def summary(*options):
+        folder, _, _ = one_command("places", "screen.mp4", "--prompt", "status", *options)
+        return (folder / "summary-status-en.md").read_text(encoding="utf-8").lower()
+
+    # nobody says "mill" or a number of bottles: "the last one", "half of it"
+    assert "mill" not in summary("--no-frames")
+    text = summary()
+    assert "mill" in text and "12" in text
+    assert warnings == []
 
 
 @pytest.mark.claude

@@ -8,12 +8,12 @@ Turn a call recording into a transcript with timecodes and a summary. One comman
 callnotes call.m4a
 ```
 
-It works out the rest by itself: how many people talk and what their names are, which language they speak, and what kind of call it was.
+It works out the rest by itself: how many people talk and what their names are, which language they speak, and what kind of call it was. When it is not sure, it asks you.
 
 - **Timecodes you can check.** The model cites replies and the script inserts the times.
 - **Your prompt, your structure.** A prompt is a plain Markdown file. Four are included, and Claude picks the one that fits.
 - **About 100 languages.** The summary can be in another one than the call.
-- **Private by default.** Whisper runs on your computer, so the audio does not leave it. Only the text goes to Claude.
+- **Private by default.** Whisper runs on your computer, so the audio does not leave it. Only the text goes to Claude, and for a video also a few pictures of it.
 - **No API key.** Everything runs through [Claude Code](https://code.claude.com/docs/en/setup) on your Claude subscription.
 
 ## What you get
@@ -42,7 +42,7 @@ A folder next to the recording with the transcript and the summary. This is a re
    pipx install git+https://github.com/luckynick/calls-ai-summary.git
    ```
 
-It needs Python 3.10 or newer. The first recording also downloads the Whisper model, about 1.6 GB.
+It needs Python 3.10 or newer. The first recording also downloads the Whisper model, about 1.6 GB, and a 30 MB model that compares voices.
 
 ## Use
 
@@ -51,11 +51,37 @@ callnotes call.m4a                         # audio or video: m4a, mp3, wav, mp4,
 callnotes call.m4a --lang es               # summary in another language
 callnotes call.m4a --prompt sales          # a prompt you choose
 callnotes kim.m4a robin.m4a               # one call, one file per person
+callnotes call.m4a --ask                   # correct a mistake
 ```
 
 Everything lands in `call-notes/`. Run the command again for another summary: the transcript is reused, so it takes seconds.
 
-**Something is wrong?** Open `call-notes/call.yaml`, fix it, and run `callnotes call-notes`. For example, `names: {Speaker 1: Kim}` renames a speaker, and `speakers: 3` on a track says how many people are on it.
+### When it is not sure
+
+It asks right in the terminal, and only if a wrong guess would spoil the transcript: how many people talk, which language it is, whether a name belongs to this person, when a second file started. The likely answers are listed with the reason for each, the best one first, so Enter is usually enough:
+
+```
+? How many people talk in room.mp4? (Use arrow keys)
+ » 3  (the talk suggests it)
+   2  (by voice: Speaker 1, Tom)
+   Another number...
+
+  [00:30] Hello everybody, sorry I am late. The bus is booked.
+? Who says this? (Use arrow keys)
+ » Leo  (a guess from the talk)
+   Max
+   Not clear, leave it without a name
+   Play the voice
+   Another name...
+```
+
+What it can work out, it does not ask about. Two voices that sound alike are no question if the talk makes clear who both people are. Most recordings need no answers at all, and what you answer is remembered for this recording.
+
+To correct any guess or to name the speakers, add `--ask`. It also asks which language and what kind of notes you want. The audio is not transcribed again. `--no-ask` never stops to ask and lists the doubts at the end.
+
+### When the words are not enough
+
+"Let us take the last one" says nothing without the screen. If the recording is a video, Claude finds such places in the transcript and gets one picture for each, 12 at most. In the summary "the last one" becomes "Old water mill, 6 km". The pictures are saved in `call-notes/frames` and shown in the transcript. `--no-frames` turns this off and saves tokens.
 
 ### Prompts
 
@@ -70,16 +96,17 @@ For your own, create `prompts/hr.md` in the folder you run the command from. Des
 
 ### How speakers are found
 
-With several audio tracks, people on different tracks are different speakers. Within one track the script measures the pitch of every sentence on your computer, and Claude decides from the pitch and the meaning. The audio itself is not sent.
+With several audio tracks, people on different tracks are different speakers. Within one track a small model compares the voices on your computer. It needs no account or token. Claude then sees only the text, finds the names, and decides who said the very short lines.
 
-Expect mistakes with similar voices, people who interrupt each other, and large groups. For more certainty:
+In a test on three real meetings from the [AMI corpus](https://groups.inf.ed.ac.uk/ami/corpus/) (ES2004a, IS1009a, TS3003a, 14-25 minutes, 4 people each) 90-94% of the words got the right speaker, and 96-99% where only one person was talking. The settings were tuned on the first meeting only. In the third one, two people who said fewer than 50 words each were found only after the question "How many people talk?" was answered. Expect more mistakes when people talk at once, sound alike, or say very little. For more certainty:
 
+- run with `--ask` and say how many people there are
 - record each side on its own track, see [Recording in OBS](#recording-in-obs)
-- or use `asr: elevenlabs`, a paid cloud service that listens to the voices
+- or use `asr: elevenlabs`, a paid cloud service
 
 ## Options in call.yaml
 
-The command writes this file for you. You can also write it yourself, put the recording next to it and run `callnotes <folder>`. [calls/example/call.yaml](calls/example/call.yaml) shows common cases.
+You do not need this file for everyday use. The command writes it for you, and what you change there goes before your answers. You can also write it yourself, put the recording next to it and run `callnotes <folder>`. [calls/example/call.yaml](calls/example/call.yaml) shows common cases.
 
 | Option | Default | Meaning |
 |---|---|---|
@@ -88,6 +115,7 @@ The command writes this file for you. You can also write it yourself, put the re
 | `summary_language` | `auto` | Language of the summary. `auto` is the one spoken most |
 | `prompt` | `auto` | Prompt name or path |
 | `names` | none | Renames speakers, for example `{Speaker 1: Kim}` |
+| `frames` | `true` | `false` never shows Claude pictures of the video |
 | `asr` | `local` | `local` is Whisper, `elevenlabs` needs `ELEVENLABS_API_KEY` |
 | `llm_model` | `sonnet` | Claude model, for example `opus` |
 | `asr_model` | per `asr` | Another Whisper or ElevenLabs model |
@@ -107,13 +135,15 @@ Separate tracks tell who is speaking without any guessing.
 
 - The audio stays on your computer, unless you choose `asr: elevenlabs`.
 - The transcript text goes to Claude, and so do the prompts in your `prompts/` folder.
+- For a video, up to 12 pictures of it go to Claude too. They can show faces, names and anything else that was on the screen. `--no-frames` prevents that.
+- Voices are compared within one recording only. Nothing about them is saved.
 - Many places require consent before you record a call. Ask first.
 - Keep recordings out of git. In a clone of this repository, `calls/` is already ignored.
 
 ## Limits
 
 - One track is transcribed in one language. If people mix languages, give each one a track.
-- Whisper runs on the processor. On an Apple M2, an hour of audio takes roughly 10 minutes per track.
+- Whisper runs on the processor. On an Apple M2, an hour of audio takes roughly 10 to 15 minutes per track.
 - Not tried yet: the real ElevenLabs service, and a full run on Windows.
 - API keys in your environment are ignored on purpose. Summaries count toward your Claude subscription limits.
 - Speech recognition, speakers and summaries can be wrong. The script warns about what it can notice. Check anything important against the recording.
