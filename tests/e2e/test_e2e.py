@@ -46,6 +46,24 @@ def words(text):
     return re.findall(r"\w+", text.lower())
 
 
+def heard_during(line, replies):
+    return [r for r in replies if r["start"] < line["end"] and r["end"] > line["start"]]
+
+
+@pytest.fixture
+def one_command(tmp_path, monkeypatch):
+    """Runs `callnotes <file>` on a copy, with no call.yaml, and returns the new folder."""
+    def go(scene, file, *options):
+        shutil.copy(HERE / scene / file, tmp_path)
+        monkeypatch.setattr("sys.argv", ["callnotes", str(tmp_path / file), *options])
+        callnotes.main()
+        folder = tmp_path / f"{Path(file).stem}-notes"
+        replies = json.loads((folder / "transcript.json").read_text(encoding="utf-8"))["replies"]
+        script = json.loads((HERE / scene / "script.json").read_text(encoding="utf-8"))
+        return folder, replies, script
+    return go
+
+
 @pytest.mark.e2e
 @pytest.mark.parametrize("scene", LANGUAGES)
 def test_audio_becomes_the_right_transcript(transcribed, scene, warnings):
@@ -59,8 +77,7 @@ def test_audio_becomes_the_right_transcript(transcribed, scene, warnings):
 
     for line in script:
         # every line is found at its own time, said by its own speaker
-        heard = [r for r in replies if r["speaker"] == line["speaker"]
-                 and r["start"] < line["end"] and r["end"] > line["start"]]
+        heard = [r for r in heard_during(line, replies) if r["speaker"] == line["speaker"]]
         assert heard, f"lost: {line}"
         assert abs(heard[0]["start"] - line["start"]) < 1.5, line
         said, got = words(line["text"]), words(" ".join(r["text"] for r in heard))
@@ -83,3 +100,32 @@ def test_audio_becomes_a_summary(transcribed, warnings, scene, prompt, language,
     if language != "en":  # the bundled prompts are in English, the headings must not be
         assert not re.search(r"\| *Who *\||Decisions|Open questions", summary)
     assert "#" not in re.sub(r"(?m)^#+ ", "", summary), "a reply number was left in the text"
+
+
+@pytest.mark.claude
+@pytest.mark.parametrize("scene, file", [
+    ("garden", "recording.ogg"),  # two people on one track
+    ("picnic", "call.mkv"),       # two tracks, two languages
+])
+def test_one_command_finds_out_who_is_talking(one_command, warnings, scene, file):
+    folder, replies, script = one_command(scene, file)
+    assert warnings == []
+    labels = {}
+    for line in script:
+        middle = {**line, "start": line["start"] + 0.5, "end": line["end"] - 0.5}
+        labels.setdefault(line["speaker"], set()).update(
+            r["speaker"] for r in heard_during(middle, replies))
+    found = [label for person in labels.values() for label in person]
+    assert len(found) == len(set(found)) == len(labels), f"mixed up: {labels}"
+    # Claude may leave a name out when it is not sure, but it must not give a wrong one
+    assert all(label == person or label.startswith("Speaker ")
+               for person, (label,) in labels.items()), labels
+    assert len(list(folder.glob("summary-*-en.md"))) == 1
+
+
+@pytest.mark.claude
+def test_one_command_does_not_split_one_person(one_command, warnings):
+    folder, replies, _ = one_command("memo", "recording.ogg", "--lang", "es")
+    assert warnings == []
+    assert {r["speaker"] for r in replies} == {"Speaker 1"}
+    assert "lunes" in (folder / "summary-general-es.md").read_text(encoding="utf-8").lower()

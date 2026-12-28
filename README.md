@@ -2,125 +2,121 @@
 
 [![CI](https://github.com/luckynick/calls-ai-summary/actions/workflows/ci.yml/badge.svg)](https://github.com/luckynick/calls-ai-summary/actions/workflows/ci.yml)
 
-Turn a call recording from any platform into a transcript with timecodes, then into a summary driven by your own prompt.
+Turn a call recording into a transcript with timecodes and a summary. One command, one file:
 
-**English** | [Українська](README.uk.md)
+```bash
+callnotes call.m4a
+```
 
-- **Your prompt, your structure.** A prompt is a plain Markdown file. Sales, discovery and status calls are included.
-- **Timecodes you can check.** The model cites replies and the script inserts the times, so it does not make them up.
-- **About 100 languages,** and each side of the call can speak its own. The summary language is set separately.
-- **Transcription on your computer.** Whisper runs locally, so the audio does not leave it by default.
-- **No API key.** Summaries run through [Claude Code](https://code.claude.com/docs/en/setup) on your Claude subscription.
+It works out the rest by itself: how many people talk and what their names are, which language they speak, and what kind of call it was.
+
+- **Timecodes you can check.** The model cites replies and the script inserts the times.
+- **Your prompt, your structure.** A prompt is a plain Markdown file. Four are included, and Claude picks the one that fits.
+- **About 100 languages.** The summary can be in another one than the call.
+- **Private by default.** Whisper runs on your computer, so the audio does not leave it. Only the text goes to Claude.
+- **No API key.** Everything runs through [Claude Code](https://code.claude.com/docs/en/setup) on your Claude subscription.
 
 ## What you get
 
-Part of a real summary of an invented call from [the tests](tests/e2e), where one person spoke English and the other Spanish:
+A folder next to the recording with the transcript and the summary. This is a real one, from an [invented call](tests/e2e) where two people share one audio track:
 
 ```markdown
 ## Decisions
-- Picnic is set for Saturday morning, proposed by Sam and agreed by Alex [00:04-00:12].
-- The music will be decided on Thursday, proposed by Sam and agreed by Alex [00:22-00:30].
+- Plant the ten tomato plants next to the fence because it is sunny there. Proposed by Robin, agreed by Kim [00:12-00:19].
+- Robin waters the plants every evening this week [00:16-00:23].
 
 ## Tasks
-
 | Who | What | Due | Timecode |
 |---|---|---|---|
-| Sam | Bring the tables and chairs | Saturday morning (picnic) | [00:13] |
-| Alex | Bring the sandwiches and lemonade | Saturday morning (picnic) | [00:18] |
-| Sam and Alex | Decide on the music | Thursday | [00:22-00:30] |
+| Robin | Water the tomato plants every evening | This week | [00:16-00:23] |
+| Kim | Buy the soil | Friday | [00:24] |
 ```
 
 ## Install
 
-You need Python 3.10+, ffmpeg, and [Claude Code](https://code.claude.com/docs/en/setup) with a Claude subscription. On a Mac:
-
-```bash
-brew install ffmpeg pipx
-pipx install git+https://github.com/luckynick/calls-ai-summary.git
-claude auth login      # once, with your claude.ai account
-```
-
-Or run it from source:
-
-```bash
-git clone https://github.com/luckynick/calls-ai-summary.git
-cd calls-ai-summary
-python3 -m venv .venv && source .venv/bin/activate
-pip install -e .
-```
-
-## Usage
-
-1. Make a folder for the call, for example `calls/demo`, and put the recording in it.
-2. Add a `call.yaml` next to it:
-
-   ```yaml
-   language: en            # or de, es, fr..., or auto
-   summary_language: en
-   prompt: sales
-   tracks:
-     - {file: call.mkv, stream: 0, speaker: Me}
-     - {file: call.mkv, stream: 1, speaker: Client, language: es}
-   ```
-
-3. Run:
+1. Install [Claude Code](https://code.claude.com/docs/en/setup) and log in once with your Claude subscription: `claude auth login`
+2. Install [pipx](https://pipx.pypa.io/stable/installation/): `brew install pipx` on a Mac, `sudo apt install pipx` on Ubuntu or Debian
+3. Install callnotes:
 
    ```bash
-   callnotes transcribe calls/demo
-   callnotes summarize  calls/demo
-   callnotes summarize  calls/demo --prompt status --lang es
+   pipx install git+https://github.com/luckynick/calls-ai-summary.git
    ```
 
-Run `transcribe` once per call. Run `summarize` as often as you like: each prompt and language gets its own file, such as `summary-status-es.md`.
+It needs Python 3.10 or newer. The first recording also downloads the Whisper model, about 1.6 GB.
 
-The first local transcription downloads the Whisper model, about 1.6 GB.
+## Use
 
-### Options in call.yaml
+```bash
+callnotes call.m4a                         # audio or video: m4a, mp3, wav, mp4, mkv...
+callnotes call.m4a --lang es               # summary in another language
+callnotes call.m4a --prompt sales          # a prompt you choose
+callnotes kim.m4a robin.m4a               # one call, one file per person
+```
+
+Everything lands in `call-notes/`. Run the command again for another summary: the transcript is reused, so it takes seconds.
+
+**Something is wrong?** Open `call-notes/call.yaml`, fix it, and run `callnotes call-notes`. For example, `names: {Speaker 1: Kim}` renames a speaker, and `speakers: 3` on a track says how many people are on it.
+
+### Prompts
+
+| Prompt | For |
+|---|---|
+| `general` | anything, also voice memos |
+| `status` | decisions, tasks, blockers |
+| `sales` | needs, objections, budget, next steps |
+| `discovery` | how somebody works today and what hurts |
+
+For your own, create `prompts/hr.md` in the folder you run the command from. Describe what you need in plain words and any language, then add `--prompt hr`. Without `--prompt`, Claude chooses among yours and the included ones. You do not need to mention timecodes.
+
+### How speakers are found
+
+With several audio tracks, people on different tracks are different speakers. Within one track the script measures the pitch of every sentence on your computer, and Claude decides from the pitch and the meaning. The audio itself is not sent.
+
+Expect mistakes with similar voices, people who interrupt each other, and large groups. For more certainty:
+
+- record each side on its own track, see [Recording in OBS](#recording-in-obs)
+- or use `asr: elevenlabs`, a paid cloud service that listens to the voices
+
+## Options in call.yaml
+
+The command writes this file for you. You can also write it yourself, put the recording next to it and run `callnotes <folder>`. [calls/example/call.yaml](calls/example/call.yaml) shows common cases.
 
 | Option | Default | Meaning |
 |---|---|---|
-| `asr` | `local` | `local` is Whisper on your computer. `elevenlabs` is a cloud service that can tell speakers apart |
-| `language` | `auto` | Language of the recording, also per track: a code such as `de`, a list to choose from such as `[es, pt, en]`, or `auto`. The narrower, the more reliable |
-| `summary_language` | `en` | Language of the summary. `--lang` overrides it |
-| `prompt` | `sales` | Prompt name or path. `--prompt` overrides it |
-| `tracks` | required | Who is recorded where: `file`, `stream`, `speaker` or `diarize: true`, `offset` |
-| `names` | none | Renames speakers without transcribing again |
+| `tracks` | required | Who is recorded where: `file`, `stream`, `speaker` or `diarize: true`, `speakers`, `language`, `offset` |
+| `language` | `auto` | Language of the recording: a code such as `de`, a list to choose from such as `[es, pt, en]`, or `auto` |
+| `summary_language` | `auto` | Language of the summary. `auto` is the one spoken most |
+| `prompt` | `auto` | Prompt name or path |
+| `names` | none | Renames speakers, for example `{Speaker 1: Kim}` |
+| `asr` | `local` | `local` is Whisper, `elevenlabs` needs `ELEVENLABS_API_KEY` |
 | `llm_model` | `sonnet` | Claude model, for example `opus` |
 | `asr_model` | per `asr` | Another Whisper or ElevenLabs model |
 
-[calls/example/call.yaml](calls/example/call.yaml) covers the common cases: OBS, several people on one side, one mixed file, and one Zoom file per participant.
+`callnotes transcribe <folder>` and `callnotes summarize <folder>` run one step only.
 
-## Your own prompt
+## Recording in OBS
 
-Create `prompts/hr.md` in the folder you run the command from and use `--prompt hr`. Describe what you need and in what structure, in plain words and any language. Your file wins over an included prompt with the same name. You do not need to mention timecodes.
+Separate tracks tell who is speaking without any guessing.
 
-The included ones are in [prompts/](prompts).
-
-## Recording two tracks in OBS
-
-Separate tracks tell the script who is speaking without any guessing.
-
-1. Add two sources: your microphone and macOS Audio Capture (system audio).
+1. Add two sources: your microphone and the system audio (macOS Audio Capture on a Mac).
 2. Edit → Advanced Audio Properties: leave only Track 1 for the microphone and only Track 2 for system audio.
 3. Settings → Output → Advanced → Recording: tick Audio Tracks 1 and 2, format mkv.
 4. Wear headphones. Without them the microphone hears the other side and the transcript gets messy.
 
-In `call.yaml`, Track 1 is `stream: 0` and Track 2 is `stream: 1`.
-
 ## Privacy
 
-- With `asr: local` the audio stays on your computer. With `asr: elevenlabs` it is sent to ElevenLabs.
-- `summarize` always sends the transcript text to Claude.
-- In a clone of this repository, `calls/` is ignored by git except for the example config. Anywhere else, keep recordings out of git yourself.
+- The audio stays on your computer, unless you choose `asr: elevenlabs`.
+- The transcript text goes to Claude, and so do the prompts in your `prompts/` folder.
 - Many places require consent before you record a call. Ask first.
+- Keep recordings out of git. In a clone of this repository, `calls/` is already ignored.
 
 ## Limits
 
-- This is an early version, developed on macOS. Windows has not been tried.
-- `asr: local` expects one person and one language per track. For several people on a track, use `asr: elevenlabs` with `diarize: true`. It needs `ELEVENLABS_API_KEY` and has not been tested against the real service yet.
-- Summaries count toward the limits of your Claude subscription. API keys in your environment are ignored on purpose.
-- Languages are the ones Whisper knows, listed in `LANGUAGES` in [callnotes.py](callnotes.py). Quality varies by language, so try a short recording first.
-- Speech recognition and summaries make mistakes. The script warns about replies that do not exist, times the model wrote itself, and echo between tracks. Check anything important against the recording.
+- One track is transcribed in one language. If people mix languages, give each one a track.
+- Whisper runs on the processor. On an Apple M2, an hour of audio takes roughly 10 minutes per track.
+- Not tried yet: the real ElevenLabs service, and a full run on Windows.
+- API keys in your environment are ignored on purpose. Summaries count toward your Claude subscription limits.
+- Speech recognition, speakers and summaries can be wrong. The script warns about what it can notice. Check anything important against the recording.
 
 ## Contributing
 

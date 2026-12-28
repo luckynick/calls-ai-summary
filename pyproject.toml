@@ -20,6 +20,7 @@ classifiers = [
 ]
 dependencies = [
     "faster-whisper",
+    "imageio-ffmpeg",
     "numpy",
     "pyyaml",
     "requests",
@@ -43,7 +44,7 @@ only-include = ["callnotes.py"]
 prompts = "callnotes_prompts"
 
 [tool.hatch.build.targets.sdist]
-only-include = ["callnotes.py", "prompts", "tests", "calls/example/call.yaml", "README.uk.md"]
+only-include = ["callnotes.py", "prompts", "tests", "calls/example/call.yaml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

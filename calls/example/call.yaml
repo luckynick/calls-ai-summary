@@ -1,15 +1,17 @@
-# Copy this folder for every call and put the recording next to this file.
+# You rarely need to write this file: `callnotes recording.m4a` makes one for you.
+# Write your own to set who is on which track, or to use ElevenLabs.
 
-# local      = Whisper on this computer: free, no key, cannot tell speakers apart
-# elevenlabs = cloud, needs ELEVENLABS_API_KEY, can diarize
+# local      = Whisper on this computer: free, no key. With diarize, finds speakers by pitch and meaning
+# elevenlabs = cloud, needs ELEVENLABS_API_KEY, tells speakers apart by voice
 asr: local
 
 # Language of the recording: a code (en, de, es...), a list to choose from ([es, pt, en])
 # or auto. Each track can set its own.
 language: en
 
-# Language of the summary. Independent of the call language.
+# Language of the summary, or auto: the one spoken most.
 summary_language: en
+# A name from prompts/, or auto: Claude chooses one that fits.
 prompt: sales
 
 # Case 1: a one-on-one call recorded in OBS (microphone = stream 0, system audio = 1)
@@ -22,15 +24,15 @@ tracks:
     speaker: Client
     language: es
 
-# Case 2: several people on the client side (needs asr: elevenlabs)
+# Case 2: several people on the client side
 #   - file: call.mkv
 #     stream: 1
-#     speaker: Client      # the transcript will say "Client 1", "Client 2"
+#     speaker: Client      # names if they are heard, or else "Client 1", "Client 2"
 #     diarize: true
 
-# Case 3: one file with everybody in it (needs asr: elevenlabs)
+# Case 3: one file with everybody in it
 #   - file: recording.m4a
-#     diarize: true        # the transcript will say "Speaker 1", "Speaker 2"
+#     diarize: true        # names if they are heard, or else "Speaker 1", "Speaker 2"
 
 # Case 4: Zoom with a separate file per participant
 #   - {file: sam.m4a, speaker: Sam}

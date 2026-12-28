@@ -17,6 +17,7 @@ jobs:
           - {os: ubuntu-latest, python: "3.10"}
           - {os: ubuntu-latest, python: "3.13"}
           - {os: macos-latest, python: "3.13"}
+          - {os: windows-latest, python: "3.13"}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -25,10 +26,6 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
-      - name: Install ffmpeg
-        run: |
-          if [ "$RUNNER_OS" = macOS ]; then brew install ffmpeg
-          else sudo apt-get update && sudo apt-get install -y ffmpeg; fi
       - run: pip install -e ".[dev]"
       - run: ruff check .
       - run: pytest
@@ -47,6 +44,5 @@ jobs:
         with:
           path: ~/.cache/huggingface
           key: whisper-large-v3-turbo
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: pip install -e ".[dev]"
       - run: pytest -m e2e

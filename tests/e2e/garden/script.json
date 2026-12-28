@@ -1,0 +1,50 @@
+[
+ {
+  "speaker": "Kim",
+  "start": 0.5,
+  "end": 3.76,
+  "text": "Good morning Robin. Did the tomatoes arrive?"
+ },
+ {
+  "speaker": "Robin",
+  "start": 4.56,
+  "end": 8.72,
+  "text": "Yes, Kim. Ten tomato plants arrived yesterday."
+ },
+ {
+  "speaker": "Kim",
+  "start": 9.52,
+  "end": 12.3,
+  "text": "Wonderful. Where should we plant them?"
+ },
+ {
+  "speaker": "Robin",
+  "start": 13.1,
+  "end": 16.13,
+  "text": "Next to the fence, because it is sunny there."
+ },
+ {
+  "speaker": "Kim",
+  "start": 16.93,
+  "end": 19.96,
+  "text": "Good idea. Can you water them this week?"
+ },
+ {
+  "speaker": "Robin",
+  "start": 20.76,
+  "end": 23.35,
+  "text": "Yes, I will water them every evening."
+ },
+ {
+  "speaker": "Kim",
+  "start": 24.15,
+  "end": 27.57,
+  "text": "Thank you. Then I will buy the soil on Friday."
+ },
+ {
+  "speaker": "Robin",
+  "start": 28.37,
+  "end": 30.7,
+  "text": "Perfect. See you on Friday."
+ }
+]

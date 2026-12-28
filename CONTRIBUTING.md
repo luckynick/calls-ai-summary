@@ -24,10 +24,10 @@ These tests need no Whisper model, network or Claude account. Two more sets star
 
 ```bash
 pytest -m e2e       # audio to transcript, downloads the 1.6 GB Whisper model once
-pytest -m claude    # audio to summary, uses your Claude subscription
+pytest -m claude    # audio to speakers and summary, uses your Claude subscription
 ```
 
-CI runs the first set. Run the second one yourself when you change prompts, `SYSTEM` or `ask_claude()`.
+CI runs the first set. Run the second one yourself when you change the prompts, `SYSTEM`, `SPEAKERS` or `ask_claude()`.
 
 The recordings in `tests/e2e/` are invented scenes with synthetic voices, built by `tests/e2e/make_audio.py`. Add a scene there if you need one. Real voices, people and conversations are never accepted, not even your own.
 
@@ -47,6 +47,7 @@ These are deliberate. Please keep them:
 - **The model never writes timecodes.** It cites reply numbers and `insert_timecodes()` turns them into times.
 - **Summaries are Markdown, not a JSON schema,** so a prompt can ask for any format.
 - **ffmpeg decodes the audio.** Passing file paths to faster-whisper 1.2.1 crashes with PyAV 19.
+- **One file must be enough.** Whatever a new option decides, `callnotes recording.m4a` has to decide by itself.
 - **It stays small.** Meeting bots, realtime, a database and a web UI are out of scope for now.
 
 By taking part you agree to the [Code of Conduct](CODE_OF_CONDUCT.md). Contributions are released under the [MIT license](LICENSE).

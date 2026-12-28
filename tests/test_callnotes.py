@@ -1,6 +1,5 @@
 """Fast tests: no Whisper model, no network, no Claude account."""
 import json
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -53,7 +52,6 @@ def test_language_can_be_one_a_few_or_any(tmp_path, value, expected):
     ("tracks: [{file: a.wav, speaker: A, language: xx}]", "unknown language xx"),
     ("tracks: [{file: a.wav, speaker: A, language: []}]", "unknown language"),
     ("tracks: [{file: a.wav}]", "set speaker"),
-    ("tracks: [{file: a.wav, diarize: true}]", "diarize does not work with asr: local"),
 ])
 def test_bad_config_is_explained(tmp_path, config, message):
     make_call(tmp_path, config, "a.wav")
@@ -190,17 +188,16 @@ def test_own_prompt_wins_over_the_bundled_one(tmp_path, monkeypatch):
 
 
 def test_missing_prompt_lists_the_available_ones():
-    with pytest.raises(SystemExit, match="discovery, sales, status"):
+    with pytest.raises(SystemExit, match="auto, discovery, general, sales, status"):
         callnotes.find_prompt("nope")
 
 
 # ---------- audio ----------
 
-@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="needs ffmpeg")
 def test_ffmpeg_reads_a_stream_and_explains_a_missing_one(tmp_path):
     wav = tmp_path / "tone.wav"
-    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=duration=1", str(wav)],
-                   check=True)
+    subprocess.run([callnotes.find_ffmpeg(), "-v", "error", "-f", "lavfi",
+                    "-i", "sine=duration=1", str(wav)], check=True)
     track = {"file": "tone.wav", "path": wav}
     assert len(callnotes.ffmpeg(track, "-f", "s16le", "-")) == pytest.approx(32000, abs=200)
     with pytest.raises(SystemExit, match="no audio stream: 1"):
@@ -248,6 +245,13 @@ def test_other_logins_are_refused_before_anything_is_sent(fake_claude, login, me
     assert len(fake_claude["calls"]) == 1
 
 
+def test_without_ffmpeg_the_installed_one_is_used(monkeypatch):
+    monkeypatch.setattr(callnotes.shutil, "which", lambda name: None)
+    assert Path(callnotes.find_ffmpeg()).is_file()
+    assert callnotes.count_streams(ROOT / "tests/e2e/picnic/call.mkv") == 2
+    assert callnotes.count_streams(ROOT / "README.md") == 0
+
+
 def test_cut_off_answer_is_refused(fake_claude):
     fake_claude["answer"]["stop_reason"] = "max_tokens"
     with pytest.raises(SystemExit, match="did not finish"):
@@ -261,3 +265,131 @@ def test_summarize_writes_a_summary_with_timecodes(fake_claude, tmp_path):
     assert (tmp_path / "summary-status-es.md").read_text() == "Twenty guests [01:05]\n"
     sent = fake_claude["calls"][-1][1]["input"]
     assert "#2 [01:05] Sam: Twenty people are coming" in sent
+
+
+def test_auto_prompt_is_chosen_by_claude(fake_claude, tmp_path):
+    make_call(tmp_path, "tracks: [{file: a.wav, speaker: Me}]", "a.wav")
+    (tmp_path / "transcript.json").write_text(
+        json.dumps({"replies": REPLIES, "main_language": "es"}))
+    fake_claude["answer"]["result"] = "Task: sales\n\nTwenty guests [#2]"
+    callnotes.summarize(tmp_path, None, None)
+    assert (tmp_path / "summary-sales-es.md").read_text() == "Twenty guests [01:05]\n"
+    fake_claude["answer"]["result"] = "Task: made-up\nTwenty guests [#2]"
+    callnotes.summarize(tmp_path, None, "en")
+    assert (tmp_path / "summary-general-en.md").read_text() == "Twenty guests [01:05]\n"
+
+
+# ---------- who is talking ----------
+
+def said(*texts):
+    return [Word(i, i + 0.9, f" {text}", None) for i, text in enumerate(texts)]
+
+
+def test_speakers_come_from_the_answer(monkeypatch):
+    answer = """```json
+        {"speakers": {"A": "Kim", "B": null}, "turns": [[1, "A"], [2, "B"], [4, "A"]]}```"""
+    monkeypatch.setattr(callnotes, "ask_claude", lambda *args: answer)
+    track = {"file": "a.wav", "diarize": True}
+    words = callnotes.tell_speakers([track], [said("Hi.", "Hello.", "How are you?", "Fine.")], "m")
+    assert [w.who for w in words[0]] == ["Kim", "Speaker 1", "Speaker 1", "Kim"]
+
+
+def test_known_speakers_are_left_alone(monkeypatch):
+    sent = []
+
+    def answer(system, message, model):
+        sent.append(message)
+        return '{"speakers": {"A": null, "B": null}, "turns": [[1, "A"], [2, "B"]]}'
+
+    monkeypatch.setattr(callnotes, "ask_claude", answer)
+    tracks = [{"file": "a.wav", "speaker": "Me"},
+              {"file": "b.wav", "speaker": "Client", "diarize": True, "offset": 0.5}]
+    words = callnotes.tell_speakers(tracks, [said("Hi."), said("Hello.")], "m")
+    assert [w.who for w in words[0] + words[1]] == [None, "Client 1"]
+    assert "track 1: a.wav, only Me talks here" in sent[0]
+    assert "#2 (track 2) Hello." in sent[0]
+
+
+@pytest.mark.parametrize("hertz", [90, 120, 210, 300])
+def test_pitch_is_measured(hertz):
+    np = pytest.importorskip("numpy")
+    time = np.arange(16000) / 16000
+    voice = sum(np.sin(2 * np.pi * hertz * n * time) / n for n in range(1, 6)).astype(np.float32)
+    assert callnotes.pitch(voice, 0, 1) == pytest.approx(hertz, rel=0.03)
+    assert callnotes.pitch(voice, 0, 0.1) is None  # too short to tell
+    noise = np.random.default_rng(0).normal(size=16000).astype(np.float32)
+    assert callnotes.pitch(noise, 0, 1) is None
+
+
+@pytest.mark.parametrize("answer", ["no idea", "{}", '{"speakers": {}, "turns": []}', None])
+def test_transcript_survives_a_bad_answer(monkeypatch, capsys, answer):
+    def ask(*args):
+        return answer or callnotes.die("limit reached")
+
+    monkeypatch.setattr(callnotes, "ask_claude", ask)
+    track = {"file": "a.wav", "diarize": True}
+    words = callnotes.tell_speakers([track], [said("Hi.", "Yes.")], "m")
+    assert [w.who for w in words[0]] == ["Speaker 1", "Speaker 1"]
+    assert "could not tell the speakers apart" in capsys.readouterr().err
+
+
+# ---------- everything at once ----------
+
+@pytest.fixture
+def one_command(monkeypatch, tmp_path):
+    """callnotes <arguments> with no Whisper and no Claude. Counts the transcriptions."""
+    done = []
+
+    def asr(track, model):
+        done.append(track["file"])
+        return said("Hi.", "Hello."), "es"
+
+    monkeypatch.setitem(callnotes.ASR, "local", asr)
+    monkeypatch.setattr(callnotes, "check_claude", lambda: None)
+    monkeypatch.setattr(callnotes, "count_streams", lambda path: 1)
+    monkeypatch.setattr(callnotes, "ask_claude", lambda system, *args: (
+        '{"speakers": {"A": null}, "turns": [[1, "A"]]}' if system == callnotes.SPEAKERS
+        else "Task: status\nHi [#1]"))
+
+    def go(*args):
+        monkeypatch.setattr("sys.argv", ["callnotes", *map(str, args)])
+        callnotes.main()
+        return len(done)
+    return go
+
+
+def test_one_file_is_enough(one_command, tmp_path):
+    (tmp_path / "my call.m4a").touch()
+    assert one_command(tmp_path / "my call.m4a") == 1
+    folder = tmp_path / "my call-notes"
+    assert (folder / "summary-status-es.md").read_text() == "Hi [00:00]\n"
+
+    # again, by file or by folder: another summary, but no new transcription
+    assert one_command(tmp_path / "my call.m4a", "--lang", "en") == 1
+    assert one_command(folder, "--prompt", "sales") == 1
+    assert (folder / "summary-status-en.md").exists()
+
+    # renaming a speaker does not need one either, but other settings do
+    config = folder / "call.yaml"
+    config.write_text(config.read_text() + "names: {Speaker 1: Kim}\n")
+    assert one_command(folder) == 1
+    assert "Kim:" in (folder / "transcript.md").read_text()
+    config.write_text(config.read_text().replace("language: auto", "language: pt", 1))
+    assert one_command(folder) == 2
+
+    # and an old recording may be deleted once it is transcribed
+    (tmp_path / "my call.m4a").unlink()
+    assert one_command(folder) == 2
+
+
+def test_several_files_are_tracks_of_one_call(one_command, tmp_path):
+    for name in ("a.m4a", "b.m4a"):
+        (tmp_path / name).touch()
+    assert one_command(tmp_path / "a.m4a", tmp_path / "b.m4a") == 2
+
+
+def test_wrong_paths_are_explained(one_command, tmp_path):
+    with pytest.raises(SystemExit, match="file not found"):
+        one_command(tmp_path / "missing.m4a")
+    with pytest.raises(SystemExit, match="Name the recording itself"):
+        one_command(tmp_path)

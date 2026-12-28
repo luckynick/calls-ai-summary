@@ -4,4 +4,4 @@
 
 - [ ] `ruff check .` and `pytest` pass
 - [ ] No real recordings, transcripts, names or keys
-- [ ] Both READMEs are updated if usage changed (or say so, and we will translate)
+- [ ] The README is updated if usage changed

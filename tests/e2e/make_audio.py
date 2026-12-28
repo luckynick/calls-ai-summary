@@ -35,7 +35,25 @@ SCENES = {
         ("Kim", "en-us+f3", "A book about music sounds good. We meet again on Friday."),
         ("Robin", "de+m2", "Am Freitag bringe ich Kuchen und Tee mit."),
     ],
+    "garden": [
+        ("Kim", "en-us+f3", "Good morning Robin. Did the tomatoes arrive?"),
+        ("Robin", "en-us+m3", "Yes, Kim. Ten tomato plants arrived yesterday."),
+        ("Kim", "en-us+f3", "Wonderful. Where should we plant them?"),
+        ("Robin", "en-us+m3", "Next to the fence, because it is sunny there."),
+        ("Kim", "en-us+f3", "Good idea. Can you water them this week?"),
+        ("Robin", "en-us+m3", "Yes, I will water them every evening."),
+        ("Kim", "en-us+f3", "Thank you. Then I will buy the soil on Friday."),
+        ("Robin", "en-us+m3", "Perfect. See you on Friday."),
+    ],
+    "memo": [
+        ("Alex", "en-us+m3", "This is a note for myself. The bicycle needs a new tire."),
+        ("Alex", "en-us+m3", "I will go to the shop on Monday."),
+        ("Alex", "en-us+m3", "I also want to buy a small bell. The old one is too quiet."),
+    ],
 }
+
+
+ONE_FILE = ("garden", "memo")  # everybody on one track, as a phone records it
 
 
 class Voice:
@@ -68,12 +86,14 @@ class Voice:
 
 def build(voice, name, lines):
     folder, now, script, tracks = HERE / name, 0.5, [], {}
+    folder.mkdir(exist_ok=True)
     for speaker, how, text in lines:
         sound = voice.say(how, text)
         length = len(sound) / 2 / voice.rate
         script.append({"speaker": speaker, "start": round(now, 2), "end": round(now + length, 2),
                        "text": text})
-        tracks.setdefault(speaker, []).append((now, sound))
+        owner = "recording" if name in ONE_FILE else speaker
+        tracks.setdefault(owner, []).append((now, sound))
         now += length + PAUSE
 
     files = []
