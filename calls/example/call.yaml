@@ -1,41 +1,42 @@
-# Скопіюй цю папку на кожен дзвінок і поклади поруч запис.
+# Copy this folder for every call and put the recording next to this file.
 
-# local      = Whisper на цьому комп'ютері: безкоштовно, без ключа, без розпізнавання спікерів
-# elevenlabs = хмара, потрібен ELEVENLABS_API_KEY, вміє diarize
+# local      = Whisper on this computer: free, no key, cannot tell speakers apart
+# elevenlabs = cloud, needs ELEVENLABS_API_KEY, can diarize
 asr: local
 
-# Мова запису: uk, pl, en або auto. Можна задати окремо для кожної доріжки.
-language: uk
+# Language of the recording: a code (en, de, es...), a list to choose from ([es, pt, en])
+# or auto. Each track can set its own.
+language: en
 
-# Мова summary: uk, pl або en. Не залежить від мови дзвінка.
-summary_language: uk
+# Language of the summary. Independent of the call language.
+summary_language: en
 prompt: sales
 
-# Сценарій 1: дзвінок 1 на 1, записаний в OBS (мікрофон = доріжка 0, системний звук = 1)
+# Case 1: a one-on-one call recorded in OBS (microphone = stream 0, system audio = 1)
 tracks:
   - file: call.mkv
     stream: 0
-    speaker: Я
+    speaker: Me
   - file: call.mkv
     stream: 1
-    speaker: Клієнт
-    language: pl
+    speaker: Client
+    language: es
 
-# Сценарій 2: з боку клієнта кілька людей (потрібен asr: elevenlabs)
+# Case 2: several people on the client side (needs asr: elevenlabs)
 #   - file: call.mkv
 #     stream: 1
-#     speaker: Клієнт      # у транскрипті будуть "Клієнт 1", "Клієнт 2"
+#     speaker: Client      # the transcript will say "Client 1", "Client 2"
 #     diarize: true
 
-# Сценарій 3: просто один файл, де говорять усі (потрібен asr: elevenlabs)
+# Case 3: one file with everybody in it (needs asr: elevenlabs)
 #   - file: recording.m4a
-#     diarize: true
+#     diarize: true        # the transcript will say "Speaker 1", "Speaker 2"
 
-# Сценарій 4: Zoom з окремим файлом на учасника
-#   - {file: anna.m4a, speaker: Анна}
-#   - {file: piotr.m4a, speaker: Piotr, offset: 12.5}   # якщо файл почався на 12.5 с пізніше
+# Case 4: Zoom with a separate file per participant
+#   - {file: sam.m4a, speaker: Sam}
+#   - {file: alex.m4a, speaker: Alex, offset: 12.5}   # if this file started 12.5 s later
 
-# Коли видно, хто є хто, підпиши спікерів. Повторно transcribe запускати не треба.
+# Once you can see who is who, name the speakers. No need to run transcribe again.
 # names:
-#   Клієнт 1: Олена
-#   Клієнт 2: Андрій
+#   Client 1: Robin
+#   Client 2: Kim
