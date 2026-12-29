@@ -13,6 +13,8 @@ language: en
 summary_language: en
 # A name from prompts/, or auto: Claude chooses one that fits.
 prompt: sales
+# Papers of the call (a list of the people, an agenda) are text files in a folder "documents"
+# next to this file. `callnotes <this folder> people.txt` puts them there for you.
 
 # Case 1: a one-on-one call recorded in OBS (microphone = stream 0, system audio = 1)
 tracks:

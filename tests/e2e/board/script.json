@@ -1,0 +1,140 @@
+[
+ {
+  "speaker": "Kim",
+  "start": 0.5,
+  "end": 7.02,
+  "text": "Good evening. This is the meeting of the library board. I will call the roll. Robin?"
+ },
+ {
+  "speaker": "Robin",
+  "start": 7.82,
+  "end": 8.33,
+  "text": "Here."
+ },
+ {
+  "speaker": "Kim",
+  "start": 9.13,
+  "end": 9.72,
+  "text": "Alex?"
+ },
+ {
+  "speaker": "Alex",
+  "start": 10.52,
+  "end": 11.19,
+  "text": "Present."
+ },
+ {
+  "speaker": "Kim",
+  "start": 11.99,
+  "end": 18.29,
+  "text": "Thank you. The first item is the reading room. Robin, what did the painter say?"
+ },
+ {
+  "speaker": "Robin",
+  "start": 19.09,
+  "end": 24.46,
+  "text": "The painter can paint the reading room in March. The price is nine hundred dollars."
+ },
+ {
+  "speaker": "Alex",
+  "start": 25.26,
+  "end": 30.32,
+  "text": "That is less than we planned. We have twelve hundred dollars for the reading room."
+ },
+ {
+  "speaker": "Robin",
+  "start": 31.12,
+  "end": 36.8,
+  "text": "Then three hundred dollars are left. We could buy new lamps for the corner of the children."
+ },
+ {
+  "speaker": "Alex",
+  "start": 37.6,
+  "end": 42.0,
+  "text": "I would wait until the summer, because the reading room is busy in March."
+ },
+ {
+  "speaker": "Robin",
+  "start": 42.8,
+  "end": 47.38,
+  "text": "In the summer the painter costs more, and the school groups come in June."
+ },
+ {
+  "speaker": "Alex",
+  "start": 48.18,
+  "end": 53.48,
+  "text": "I still think that March is too early. The reading room is full every afternoon."
+ },
+ {
+  "speaker": "Kim",
+  "start": 54.28,
+  "end": 58.98,
+  "text": "Is there a motion to paint the reading room in March for nine hundred dollars?"
+ },
+ {
+  "speaker": "Robin",
+  "start": 59.78,
+  "end": 60.58,
+  "text": "So moved."
+ },
+ {
+  "speaker": "Kim",
+  "start": 61.38,
+  "end": 62.44,
+  "text": "Is there a second?"
+ },
+ {
+  "speaker": "Alex",
+  "start": 63.24,
+  "end": 63.84,
+  "text": "Second."
+ },
+ {
+  "speaker": "Kim",
+  "start": 64.64,
+  "end": 67.34,
+  "text": "We vote by roll call. Robin?"
+ },
+ {
+  "speaker": "Robin",
+  "start": 68.14,
+  "end": 68.63,
+  "text": "Yes."
+ },
+ {
+  "speaker": "Kim",
+  "start": 69.43,
+  "end": 70.02,
+  "text": "Alex?"
+ },
+ {
+  "speaker": "Alex",
+  "start": 70.82,
+  "end": 71.82,
+  "text": "I vote no."
+ },
+ {
+  "speaker": "Kim",
+  "start": 72.62,
+  "end": 78.97,
+  "text": "The chair votes yes. The motion carries, two to one. Is there a motion to adjourn?"
+ },
+ {
+  "speaker": "Alex",
+  "start": 79.77,
+  "end": 80.6,
+  "text": "So moved."
+ },
+ {
+  "speaker": "Robin",
+  "start": 81.4,
+  "end": 82.02,
+  "text": "Second."
+ },
+ {
+  "speaker": "Kim",
+  "start": 82.82,
+  "end": 87.45,
+  "text": "All in favor say aye. Thank you. The meeting is adjourned."
+ }
+]

@@ -61,10 +61,48 @@ SCENES = {
         ("Kim", "en-us+f3", "No, that is too many. Half of it is enough."),
         ("Robin", "en-us+m3", "Good. Then I will order it on Tuesday."),
     ],
+    # a formal meeting: answers of one or two words between the turns of the chair.
+    # Three voices that are easy to tell apart, so that the scene is about short answers and
+    # not about voices that sound alike
+    "board": [
+        ("Kim", "en-us+f1", "Good evening. This is the meeting of the library board. "
+                            "I will call the roll. Robin?"),
+        ("Robin", "en-us+m7", "Here."),
+        ("Kim", "en-us+f1", "Alex?"),
+        ("Alex", "en-us+klatt", "Present."),
+        ("Kim", "en-us+f1", "Thank you. The first item is the reading room. "
+                            "Robin, what did the painter say?"),
+        ("Robin", "en-us+m7", "The painter can paint the reading room in March. "
+                              "The price is nine hundred dollars."),
+        ("Alex", "en-us+klatt", "That is less than we planned. We have twelve hundred dollars "
+                                "for the reading room."),
+        ("Robin", "en-us+m7", "Then three hundred dollars are left. We could buy new lamps "
+                              "for the corner of the children."),
+        ("Alex", "en-us+klatt", "I would wait until the summer, because the reading room is busy "
+                                "in March."),
+        ("Robin", "en-us+m7", "In the summer the painter costs more, and the school groups "
+                              "come in June."),
+        ("Alex", "en-us+klatt", "I still think that March is too early. The reading room is full "
+                                "every afternoon."),
+        ("Kim", "en-us+f1", "Is there a motion to paint the reading room in March "
+                            "for nine hundred dollars?"),
+        ("Robin", "en-us+m7", "So moved."),
+        ("Kim", "en-us+f1", "Is there a second?"),
+        ("Alex", "en-us+klatt", "Second."),
+        ("Kim", "en-us+f1", "We vote by roll call. Robin?"),
+        ("Robin", "en-us+m7", "Yes."),
+        ("Kim", "en-us+f1", "Alex?"),
+        ("Alex", "en-us+klatt", "I vote no."),
+        ("Kim", "en-us+f1", "The chair votes yes. The motion carries, two to one. "
+                            "Is there a motion to adjourn?"),
+        ("Alex", "en-us+klatt", "So moved."),
+        ("Robin", "en-us+m7", "Second."),
+        ("Kim", "en-us+f1", "All in favor say aye. Thank you. The meeting is adjourned."),
+    ],
 }
 
 
-ONE_FILE = ("garden", "memo", "places")  # everybody on one track, as a phone records it
+ONE_FILE = ("garden", "memo", "places", "board")  # everybody on one track, as a phone records it
 # what the shared screen shows: from which line on, and the text. The talk only points at it
 SCREENS = {"places": [
     (0, ["Where to go", "", "1. Lakeside park, 4 km", "2. Hilltop meadow, 19 km",

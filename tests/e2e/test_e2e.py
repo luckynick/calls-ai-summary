@@ -110,6 +110,39 @@ def test_voices_are_told_apart_without_claude(tmp_path, monkeypatch, warnings):
     assert len(warnings) == 1 and "told apart by voice only" in warnings[0]
 
 
+@pytest.mark.e2e
+@pytest.mark.parametrize("scene, file", [("garden", "recording.ogg"), ("memo", "recording.ogg"),
+                                         ("places", "screen.mp4")])
+def test_clear_speech_has_no_guessed_speakers(one_command, monkeypatch, scene, file):
+    monkeypatch.setattr(callnotes, "check_claude", lambda: None)
+    monkeypatch.setattr(callnotes, "ask_claude", lambda *args: callnotes.die("not in this test"))
+    monkeypatch.setattr(callnotes, "summarize", lambda *args: None)
+    _, replies, _ = one_command(scene, file)
+    assert not [r for r in replies if r.get("unsure")]
+
+
+@pytest.mark.e2e
+def test_an_answer_of_one_word_gets_the_voice_that_says_it(tmp_path, monkeypatch, warnings):
+    shutil.copy(HERE / "board/recording.ogg", tmp_path)
+    (tmp_path / "call.yaml").write_text(
+        "language: en\ntracks: [{file: recording.ogg, diarize: true}]", encoding="utf-8")
+    monkeypatch.setattr(callnotes, "check_claude", lambda: None)
+    monkeypatch.setattr(callnotes, "ask_claude", lambda *args: callnotes.die("not in this test"))
+    callnotes.transcribe(tmp_path)
+    replies = json.loads((tmp_path / "transcript.json").read_text(encoding="utf-8"))["replies"]
+    script = json.loads((HERE / "board/script.json").read_text(encoding="utf-8"))
+    long, short = ([line for line in script if (line["end"] - line["start"] > 3) == is_long]
+                   for is_long in (True, False))
+    labels = labels_of(long, replies)
+    assert len(labels) == 3
+    # "So moved", "Second", "Yes": said between two turns of the chair, by somebody else
+    heard = [(line, r) for line in short if line["speaker"] != "Kim"
+             for r in heard_during(line, replies) if words(r["text"]) == words(line["text"])]
+    assert len(heard) >= 5, [r["text"] for _, r in heard]
+    for line, r in heard:
+        assert r["speaker"] == labels[line["speaker"]], (line, r)
+
+
 @pytest.mark.claude
 @pytest.mark.parametrize("scene, prompt, language, facts", [
     ("picnic", "status", "en", ["Saturday", "Thursday", "music", "Sam", "Alex"]),
@@ -141,6 +174,23 @@ def test_one_command_finds_out_who_is_talking(one_command, warnings, scene, file
     assert all(label == person or label.startswith("Speaker ")
                for person, label in labels.items()), labels
     assert len(list(folder.glob("summary-*-en.md"))) == 1
+    assert chosen_with_the_speakers(folder) is None  # no included prompt has settings
+
+
+def chosen_with_the_speakers(folder):
+    return json.loads((folder / "transcript.json").read_text(encoding="utf-8"))["prompt"]
+
+
+@pytest.mark.claude
+def test_a_list_of_the_people_gives_the_spelling(one_command, warnings, tmp_path_factory):
+    people = tmp_path_factory.mktemp("papers") / "people.txt"
+    people.write_text("Library board\nKim Arden, chair\nRobyn Vale, member\n"
+                      "Aleks Moreau, member\n", encoding="utf-8")
+    folder, replies, script = one_command("board", "recording.ogg", str(people))
+    assert warnings == []
+    labels = labels_of([line for line in script if line["end"] - line["start"] > 3], replies)
+    # the names as the paper spells them, not as they sound
+    assert "Robyn" in labels["Robin"] and "Aleks" in labels["Alex"], labels
 
 
 @pytest.mark.claude
@@ -161,4 +211,5 @@ def test_one_command_does_not_split_one_person(one_command, warnings):
     folder, replies, _ = one_command("memo", "recording.ogg", "--lang", "es")
     assert warnings == []
     assert {r["speaker"] for r in replies} == {"Speaker 1"}
+    assert chosen_with_the_speakers(folder) is None
     assert "lunes" in (folder / "summary-general-es.md").read_text(encoding="utf-8").lower()
