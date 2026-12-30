@@ -30,7 +30,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "ruff"]
+dev = ["pytest", "ruff", "uv"]
 
 [project.scripts]
 callnotes = "callnotes:main"
@@ -54,7 +54,7 @@ testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-m 'not e2e and not claude'"
 markers = [
-    "e2e: real audio through the real Whisper model",
+    "e2e: real audio through the real Whisper model, and the install line of the README",
     "claude: the same plus a real summary, uses your Claude subscription",
 ]
 

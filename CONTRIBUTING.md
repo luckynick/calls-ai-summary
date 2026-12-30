@@ -9,8 +9,14 @@ Thanks for helping. Issues and pull requests are welcome.
 ```bash
 git clone https://github.com/luckynick/calls-ai-summary.git
 cd calls-ai-summary
-python3 -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
+uv venv --python 3.13 && source .venv/bin/activate
+uv pip install -e ".[dev]"
+```
+
+Any Python from 3.10 to 3.13 will do; the speech libraries are not built for the newest ones yet. To have the `callnotes` command run your checkout, with every change you make:
+
+```bash
+uv tool install --python 3.13 --editable .
 ```
 
 Before you open a pull request:

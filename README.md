@@ -36,14 +36,18 @@ A folder next to the recording with the transcript and the summary. This is a re
 ## Install
 
 1. Install [Claude Code](https://code.claude.com/docs/en/setup) and log in once with your Claude subscription: `claude auth login`
-2. Install [pipx](https://pipx.pypa.io/stable/installation/): `brew install pipx` on a Mac, `sudo apt install pipx` on Ubuntu or Debian
+2. Install [uv](https://docs.astral.sh/uv/getting-started/installation/): `brew install uv` on a Mac, `curl -LsSf https://astral.sh/uv/install.sh | sh` on Linux
 3. Install callnotes:
 
    ```bash
-   pipx install git+https://github.com/luckynick/calls-ai-summary.git
+   uv tool install --python 3.13 git+https://github.com/luckynick/calls-ai-summary.git
    ```
 
-It needs Python 3.10 or newer. The first recording also downloads the Whisper model, about 1.6 GB, and a 30 MB model that compares voices.
+uv fetches Python 3.13 by itself, so the Python on your machine does not matter. If the shell cannot find `callnotes` afterwards, run `uv tool update-shell` and open a new terminal.
+
+With pipx, name a Python from 3.10 to 3.13, because the speech libraries are not built for the newest ones yet: `pipx install --python python3.13 git+https://github.com/luckynick/calls-ai-summary.git`
+
+The first recording also downloads the Whisper model, about 1.6 GB, and a 30 MB model that compares voices.
 
 No recording at hand? Try it on the invented call from the tests, 31 seconds of two synthetic voices:
 
