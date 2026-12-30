@@ -206,6 +206,26 @@ def test_references_become_timecodes(text, expected):
     assert callnotes.insert_timecodes(text, REPLIES) == (expected, [])
 
 
+@pytest.mark.parametrize("text, expected, unclear", [
+    ("Unclear parts (#1-#2, #3)", "Unclear parts [#1-#2, #3]", []),
+    ("The sums in #1-#2 are unsure", "The sums in [#1-#2] are unsure", []),
+    ("(see #2\u2013#3)", "(see [#2\u2013#3])", []),
+    ("[#1-#2] and [#1, see #2-#3]", "[#1-#2] and [#1, see #2-#3]", []),
+    ("issue #2 and (#3)", "issue #2 and (#3)", [2, 3]),  # may be tickets: only reported
+    ("tickets #1-#9", "tickets #1-#9", [1]),  # there is no reply 9
+    ("page#2, #22, no references", "page#2, #22, no references", []),
+])
+def test_references_without_square_brackets(text, expected, unclear):
+    assert callnotes.bracket_references(text, REPLIES) == (expected, unclear)
+
+
+def test_numbers_that_were_said_are_no_references():
+    replies = [*REPLIES, {"id": 4, "start": 81.0, "end": 85.0, "speaker": "Me",
+                          "text": "Tickets 2 to 3 are done"}]
+    text = "Tickets #2-#3 are done"
+    assert callnotes.bracket_references(text, replies) == (text, [])
+
+
 def test_unknown_references_are_reported():
     assert callnotes.insert_timecodes("[#99]", REPLIES) == ("[?]", [99])
 
@@ -303,6 +323,17 @@ def test_summarize_writes_a_summary_with_timecodes(fake_claude, tmp_path):
     assert (tmp_path / "summary-status-es.md").read_text() == "Twenty guests [01:05]\n"
     sent = fake_claude["calls"][-1][1]["input"]
     assert "#2 [01:05] Sam: Twenty people are coming" in sent
+
+
+def test_a_summary_has_times_also_without_square_brackets(fake_claude, tmp_path, capsys):
+    make_call(tmp_path, "tracks: [{file: a.wav, speaker: Me}]", "a.wav")
+    (tmp_path / "transcript.json").write_text(json.dumps({"replies": REPLIES}))
+    fake_claude["answer"]["result"] = "Unclear (#1-#2, #3), see #2"
+    callnotes.summarize(tmp_path, "status", "en")
+    assert (tmp_path / "summary-status-en.md").read_text() == (
+        "Unclear [00:00-01:10, 01:11], see #2\n")
+    err = capsys.readouterr().err
+    assert "may mean moments of the call: #2 is 01:05" in err and "no timecodes" not in err
 
 
 def test_auto_prompt_is_chosen_by_claude(fake_claude, tmp_path):
