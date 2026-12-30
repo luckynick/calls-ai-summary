@@ -5,13 +5,13 @@ build-backend = "hatchling.build"
 [project]
 name = "calls-ai-summary"
 version = "0.1.0"
-description = "Turn a call recording into a transcript with timecodes and a summary driven by your own prompt"
+description = "Turn a call or meeting recording into a transcript with speaker names and timecodes, and a summary driven by your own prompt"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"
 authors = [{ name = "luckynick" }]
-keywords = ["claude", "claude-code", "whisper", "transcription", "meeting-notes", "summary", "multilingual"]
+keywords = ["claude", "claude-code", "whisper", "faster-whisper", "transcription", "diarization", "speaker-diarization", "meeting-notes", "summary", "multilingual"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Environment :: Console",

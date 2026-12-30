@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/luckynick/calls-ai-summary/actions/workflows/ci.yml/badge.svg)](https://github.com/luckynick/calls-ai-summary/actions/workflows/ci.yml)
 
-Turn a call recording into a transcript with timecodes and a summary. One command, one file:
+Turn a call or meeting recording into a transcript with speaker names and timecodes, and a summary. One command, one file:
 
 ```bash
 callnotes call.m4a
@@ -10,8 +10,9 @@ callnotes call.m4a
 
 It works out the rest by itself: how many people talk and what their names are, which language they speak, and what kind of call it was. When it is not sure, it asks you.
 
+- **Names, not "Speaker 1".** Voices are told apart on your computer, with no Hugging Face token. Claude finds the names in the talk or in a list of people you give it, and a name it had to guess is marked `(?)`.
 - **Timecodes you can check.** The model cites replies and the script inserts the times.
-- **Your prompt, your structure.** A prompt is a plain Markdown file. Five are included, and Claude picks the one that fits.
+- **Your prompt, your structure.** A prompt is a plain Markdown file. Four are included, and Claude picks the one that fits.
 - **About 100 languages.** The summary can be in another one than the call.
 - **Private by default.** Whisper runs on your computer, so the audio does not leave it. Only the text goes to Claude, and for a video also a few pictures of it.
 - **No API key.** Everything runs through [Claude Code](https://code.claude.com/docs/en/setup) on your Claude subscription.
@@ -43,6 +44,13 @@ A folder next to the recording with the transcript and the summary. This is a re
    ```
 
 It needs Python 3.10 or newer. The first recording also downloads the Whisper model, about 1.6 GB, and a 30 MB model that compares voices.
+
+No recording at hand? Try it on the invented call from the tests, 31 seconds of two synthetic voices:
+
+```bash
+curl -LO https://github.com/luckynick/calls-ai-summary/raw/main/tests/e2e/garden/recording.ogg
+callnotes recording.ogg
+```
 
 ## Use
 
@@ -184,6 +192,18 @@ Separate tracks tell who is speaking without any guessing.
 - Not tried yet: the real ElevenLabs service, and a full run on Windows.
 - API keys in your environment are ignored on purpose. Summaries count toward your Claude subscription limits.
 - Speech recognition, speakers and summaries can be wrong. The script warns about what it can notice. Check anything important against the recording.
+
+## Questions people ask
+
+**How does it use my Claude subscription?** It starts the `claude` program that you installed and signed in to, on your computer, the same way you start it in a terminal. It does not read, keep or send your sign-in, and API keys in your environment are ignored. Summaries count toward your subscription limits.
+
+**What leaves my computer?** The text of the transcript, your prompts, the papers you name, and for a video up to 12 pictures. The audio stays, unless you choose the paid cloud recognition (`asr: elevenlabs`). See [Privacy](#privacy).
+
+**Why is there no Hugging Face token?** The model that compares voices is small and open, and runs through onnxruntime with nothing to sign up for. What that costs: two people who talk at once are not separated. See [How speakers are found](#how-speakers-are-found) for numbers on real meetings.
+
+**Which systems?** CI runs the fast tests on Linux, macOS and Windows, and the tests that start from audio on Linux. A full run on Windows has not been tried yet.
+
+**Was it written with AI?** Yes, with Claude Code. That is why everything it does has a test: about 190 fast ones, and end-to-end ones that go from an audio file to a summary with nothing replaced by a stand-in.
 
 ## Contributing
 
